@@ -1,6 +1,5 @@
 package com.msi.inspector.background
 
-import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import com.msi.inspector.background.MsiMonitoringController
 import org.junit.Assert.assertFalse
@@ -9,13 +8,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MsiMonitoringControllerTest {
     @Test
     fun requestToStartDoesNotMarkServiceEnabledBeforeForegroundStartup() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        val context = RuntimeEnvironment.getApplication()
         MsiMonitoringController.disable(context)
 
         MsiMonitoringController.markStartRequested(context)
