@@ -1,6 +1,5 @@
 package com.msi.inspector.background
 
-import android.content.Context
 import com.msi.inspector.background.MsiMonitoringController
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,7 +29,7 @@ class MsiMonitoringControllerTest {
 
     @Test
     fun serviceIsOnlyMarkedEnabledAfterForegroundStartupAcknowledgement() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        val context = RuntimeEnvironment.getApplication()
         MsiMonitoringController.disable(context)
 
         MsiMonitoringController.markStartRequested(context)
