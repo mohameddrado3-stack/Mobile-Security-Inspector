@@ -117,7 +117,7 @@ object ApkArchiveAnalyzer {
                         crc.update(buffer, 0, count)
                         expandedTotal += count
 
-                        if (isDex && headerSize < DEX_HEADER_SIZE)
+                        if (isDex && headerSize < DEX_HEADER_SIZE) {
                             val copyCount = minOf(count, DEX_HEADER_SIZE - headerSize)
                             System.arraycopy(buffer, 0, header, headerSize, copyCount)
                             headerSize += copyCount
@@ -142,7 +142,7 @@ object ApkArchiveAnalyzer {
 
                 if (expansionLimitReached) break
 
-                if (entry.crc >= 0L && crc.value != entry.crc)
+                if (entry.crc >= 0L && crc.value != entry.crc) {
                     warnings += "فشل التحقق من سلامة أحد عناصر الأرشيف."
                     integrityVerified = false
                 } else if (entry.crc < 0L) {
@@ -200,7 +200,7 @@ object ApkArchiveAnalyzer {
         if (header[0] != 'd'.code.toByte() ||
             header[1] != 'e'.code.toByte() ||
             header[2] != 'x'.code.toByte() ||
-            header[3] != '\\n'.code.toByte() ||
+            header[3] != '\n'.code.toByte() ||
             header[7] != 0.toByte()
         ) return false
 
