@@ -98,12 +98,25 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         val permissionGranted = hasNotificationPermission()
-        if (!MsiMonitoringController.isEnabled(this)) {
+        if (!permissionGranted && (
+                MsiMonitoringController.isEnabled(this) ||
+                    MsiMonitoringController.isStartRequested(this)
+            )
+        ) {
             activeMonitoringEnabled = false
-        }
-        if (activeMonitoringEnabled && !permissionGranted) {
-            persistActiveMonitoringEnabled(false)
+            MsiMonitoringController.disable(this)
             Toast.makeText(this, "توقفت المراقبة لأن إذن الإشعارات لم يعد متاحًا.", Toast.LENGTH_LONG).show()
+        } else if (
+            MsiMonitoringController.isEnabled(this) &&
+            !MsiMonitoringService.isRunning() &&
+            !MsiMonitoringController.isStartRequested(this)
+        ) {
+            loadActiveMonitoringPreference()
+        } else if (
+            !MsiMonitoringController.isEnabled(this) &&
+            !MsiMonitoringController.isStartRequested(this)
+        ) {
+            activeMonitoringEnabled = false
         }
         if (pendingNotificationSettingsReturn) {
             pendingNotificationSettingsReturn = false
