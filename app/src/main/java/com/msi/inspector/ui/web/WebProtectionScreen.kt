@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.net.http.SslError
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -168,6 +169,10 @@ fun WebProtectionScreen(
                         pageStatus = "تعذر تحليل الرابط؛ لم يتم فتحه."
                     } else if (!safeBrowsingReady) {
                         pageStatus = "Safe Browsing غير جاهز أو غير مدعوم؛ لم يتم فتح الصفحة."
+                    } else if (!url.startsWith("https://", ignoreCase = true)) {
+                        analysis = parsed
+                        pageStatus = "رفض MSI فتح الرابط لأن الاتصال لا يستخدم HTTPS. اختر نسخة HTTPS من الموقع."
+                        pageThreat = true
                     } else {
                         analysis = parsed
                         pageThreat = false
@@ -242,7 +247,7 @@ fun WebProtectionScreen(
                                     request: WebResourceRequest
                                 ): Boolean {
                                     val scheme = request.url.scheme?.lowercase()
-                                    return scheme != "https" && scheme != "http"
+                                    return scheme != "https"
                                 }
 
                                 override fun onPageStarted(
@@ -272,6 +277,17 @@ fun WebProtectionScreen(
                                     pageLoading = false
                                     pageStatus = "حظر Safe Browsing هذا المورد: ${threatLabel(threatType)}."
                                     callback.backToSafety(true)
+                                }
+
+                                override fun onReceivedError(
+                                    view: WebView,
+                                    request: WebResourceRequest,
+                                    error: WebResourceError
+                                ) {
+                                    if (request.isForMainFrame) {
+                                        pageLoading = false
+                                        pageStatus = "تعذر تحميل الصفحة: ${error.description}."
+                                    }
                                 }
 
                                 override fun onReceivedSslError(
