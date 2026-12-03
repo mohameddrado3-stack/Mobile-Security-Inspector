@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.net.http.SslError
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -35,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.SafeBrowsingResponseCompat
+import androidx.webkit.WebResourceErrorCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewFeature
@@ -285,7 +285,7 @@ fun WebProtectionScreen(
                                 override fun onReceivedError(
                                     view: WebView,
                                     request: WebResourceRequest,
-                                    error: WebResourceError
+                                    error: WebResourceErrorCompat
                                 ) {
                                     if (request.isForMainFrame) {
                                         pageLoading = false
