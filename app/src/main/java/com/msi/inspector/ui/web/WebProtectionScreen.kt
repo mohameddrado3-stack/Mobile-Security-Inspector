@@ -310,7 +310,10 @@ fun WebProtectionScreen(
                                     pageLoading = false
                                     pageStatus = "توقف محرك عرض الصفحة؛ أغلق MSI العارض بأمان. أعد فتحه إذا لزم."
                                     pageThreat = false
+                                    safeBrowsingReady = false
                                     webView = null
+                                    runCatching { view.destroy() }
+                                    webViewGeneration += 1
                                     return true
                                 }
                             }
