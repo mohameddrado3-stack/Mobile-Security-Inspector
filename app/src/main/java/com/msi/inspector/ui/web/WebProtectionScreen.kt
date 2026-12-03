@@ -25,6 +25,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,6 +56,7 @@ fun WebProtectionScreen(
     var pageLoading by remember { mutableStateOf(false) }
     var pageStatus by remember { mutableStateOf("لم يتم فتح أي صفحة بعد.") }
     var pageThreat by remember { mutableStateOf(false) }
+    var webViewGeneration by remember { mutableIntStateOf(0) }
 
     val safeBrowsingSupported = remember {
         WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE) &&
@@ -198,7 +201,6 @@ fun WebProtectionScreen(
                     OutlinedButton(
                         onClick = {
                             webView?.stopLoading()
-                            webView?.loadUrl("about:blank")
                             pageLoading = false
                             pageThreat = false
                             pageStatus = "تم إيقاف التصفح."
@@ -217,10 +219,11 @@ fun WebProtectionScreen(
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
-                AndroidView(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(460.dp),
+                key(webViewGeneration) {
+                    AndroidView(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(460.dp),
                     factory = { viewContext ->
                         WebView(viewContext).apply {
                             settings.apply {
@@ -317,7 +320,8 @@ fun WebProtectionScreen(
                     update = { view ->
                         if (webView !== view) webView = view
                     }
-                )
+                    )
+                }
                 Text(
                     "يُمنع تحميل الملفات والوصول إلى file:// وcontent:// والمحتوى المختلط، كما تُرفض أخطاء شهادات HTTPS. قد لا تعمل بعض المواقع بالكامل بسبب إعدادات الحماية.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
