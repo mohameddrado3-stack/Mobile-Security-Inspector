@@ -34,8 +34,10 @@ object MsiMonitoringController {
             .apply()
     }
 
+    @Synchronized
     fun enable(context: Context) {
         val appContext = context.applicationContext
+        if (isEnabled(appContext) || isStartRequested(appContext)) return
         markStartRequested(appContext)
         try {
             ContextCompat.startForegroundService(
