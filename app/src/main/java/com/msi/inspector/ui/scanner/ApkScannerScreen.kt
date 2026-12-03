@@ -70,12 +70,12 @@ fun ApkScannerScreen() {
         MsiCard {
             Text("فحص محلي قبل التثبيت", style = MaterialTheme.typography.titleMedium)
             Text(
-                "يقرأ MSI بيانات Manifest واسم الحزمة وإصدارها ومستوى Android المستهدف وبصمة التوقيع المتاحة. لا يثبت الملف ولا يشغّله أثناء الفحص.",
+                "يقرأ MSI بيانات Manifest والتوقيع، ويفحص سلامة عناصر ZIP وترويسات DEX ويبحث عن مراجع برمجية حساسة. لا يثبت الملف ولا يشغّله أثناء الفحص.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
             Button(
-                onClick = { picker.launch(arrayOf("*/*")) },
+                onClick = { picker.launch(arrayOf("application/vnd.android.package-archive")) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !scanning
             ) {
@@ -108,7 +108,18 @@ fun ApkScannerScreen() {
                     "اتصالات HTTP",
                     if (report.mayAllowCleartextTraffic) "قد تكون مسموحة وفق مستوى الاستهداف وManifest" else "لا تظهر كمسموحة في البيانات المتاحة"
                 )
+                DetailRow("SHA-256 للملف", report.fileSha256)
                 DetailRow("SHA-256 للتوقيع", report.signerSha256 ?: "غير متاح")
+                DetailRow("عناصر الأرشيف", report.archiveEntryCount.toString())
+                DetailRow("ملفات DEX", report.dexFileCount.toString())
+                DetailRow("مكتبات Native", report.nativeLibraryCount.toString())
+                DetailRow(
+                    "سلامة عناصر ZIP",
+                    if (report.archiveIntegrityVerified) "اجتازت فحص CRC وبنية DEX الأساسية"
+                    else "تعذر تأكيد سلامة جميع العناصر"
+                )
+                DetailRow("المكونات المصدّرة", report.exportedComponentCount.toString())
+                DetailRow("المكونات دون حماية", report.unprotectedExportedComponents.size.toString())
             }
 
             MsiCard {
@@ -121,10 +132,37 @@ fun ApkScannerScreen() {
                     )
                 }
                 Text(
-                    "هذه مؤشرات فنية وليست حكمًا بأن الملف خبيث أو آمن. لا يملك MSI حاليًا قاعدة سمعة عالمية أو تحليلًا ساكنًا كاملًا للكود.",
+                    "هذه مراجعة ساكنة محلية وليست محرك مكافحة فيروسات كاملًا. لا تشغّل الملف، ولا تفحص سلوكه أثناء التشغيل، ولا تملك قاعدة سمعة عالمية؛ عدم ظهور مؤشرات لا يثبت أن الملف آمن.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
+            }
+
+            if (report.codeIndicators.isNotEmpty()) {
+                MsiCard {
+                    Text("مراجع برمجية حساسة داخل DEX", style = MaterialTheme.typography.titleMedium)
+                    report.codeIndicators.forEach { indicator ->
+                        Text(
+                            indicator,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    Text(
+                        "وجود هذه المراجع ليس دليلًا منفردًا على الضرر؛ يجب تفسيرها مع وظيفة التطبيق ومصدره.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
+            if (report.unprotectedExportedComponents.isNotEmpty()) {
+                MsiCard {
+                    Text("مكوّنات Manifest المصدّرة دون حماية", style = MaterialTheme.typography.titleMedium)
+                    report.unprotectedExportedComponents.forEach { component ->
+                        Text(component, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
 
             if (report.requestedPermissions.isNotEmpty()) {
