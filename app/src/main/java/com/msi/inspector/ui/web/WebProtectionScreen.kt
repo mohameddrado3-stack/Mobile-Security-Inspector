@@ -36,6 +36,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.SafeBrowsingResponseCompat
 import androidx.webkit.WebResourceErrorCompat
 import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewFeature
 import com.msi.inspector.design.components.MsiCard
@@ -236,9 +237,25 @@ fun WebProtectionScreen(
                                 javaScriptCanOpenWindowsAutomatically = false
                                 loadsImagesAutomatically = true
                             }
-                            safeBrowsingReady = runCatching {
+                            val safeBrowsingEnabled = runCatching {
                                 WebSettingsCompat.setSafeBrowsingEnabled(settings, true)
-                            }.isSuccess
+                                true
+                            }.getOrDefault(false)
+                            safeBrowsingReady = false
+                            if (safeBrowsingEnabled) {
+                                WebViewCompat.startSafeBrowsing(viewContext) { initialized ->
+                                    safeBrowsingReady = initialized
+                                    if (!initialized) {
+                                        pageLoading = false
+                                        pageStatus = "تعذر تهيئة Google Safe Browsing على هذا الجهاز؛ لن يُفتح الرابط."
+                                    } else {
+                                        pageStatus = "اكتملت تهيئة Google Safe Browsing. يمكنك فتح الرابط الآن."
+                                    }
+                                }
+                            } else {
+                                pageLoading = false
+                                pageStatus = "تعذر تفعيل Safe Browsing في إعدادات WebView؛ لن يُفتح الرابط."
+                            }
 
                             setDownloadListener { _, _, _, _, _ ->
                                 pageStatus = "تم منع تنزيل الملف من داخل عارض MSI."
