@@ -581,7 +581,7 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         private const val MAX_SHARED_TEXT_LENGTH = 4096
-        private const val MONITOR_START_TIMEOUT_MILLIS = 2_500L
+        private const val MONITOR_START_TIMEOUT_MILLIS = 4_000L
         const val EXTRA_SHORTCUT = "com.msi.inspector.shortcut"
         const val ACTION_SHORTCUT_SCAN = "com.msi.inspector.action.SCAN"
         const val ACTION_SHORTCUT_PERMISSIONS = "com.msi.inspector.action.PERMISSIONS"
