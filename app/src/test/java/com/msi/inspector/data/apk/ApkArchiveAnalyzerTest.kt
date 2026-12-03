@@ -81,7 +81,7 @@ class ApkArchiveAnalyzerTest {
             'd'.code.toByte(),
             'e'.code.toByte(),
             'x'.code.toByte(),
-            '\\n'.code.toByte(),
+            '\n'.code.toByte(),
             '0'.code.toByte(),
             '3'.code.toByte(),
             '9'.code.toByte(),
