@@ -63,7 +63,7 @@ fun WebProtectionScreen(
             )
     }
 
-    DisposableEffect(webView) {
+    DisposableEffect(Unit) {
         onDispose {
             webView?.let { view ->
                 runCatching {
@@ -263,7 +263,7 @@ fun WebProtectionScreen(
                                     pageLoading = false
                                     if (!pageThreat) {
                                         pageStatus =
-                                            "اكتمل التحميل. Safe Browsing مفعّل؛ لم يبلّغ المحرك عن تهديد معروف أثناء هذا التحميل."
+                                            "اكتمل التحميل. Safe Browsing مفعّل وسيواصل فحص الروابط التي يحمّلها العارض."
                                     }
                                 }
 
@@ -306,7 +306,8 @@ fun WebProtectionScreen(
                                 ): Boolean {
                                     pageLoading = false
                                     pageStatus = "توقف محرك عرض الصفحة؛ أغلق MSI العارض بأمان. أعد فتحه إذا لزم."
-                                    pageThreat = true
+                                    pageThreat = false
+                                    webView = null
                                     return true
                                 }
                             }
