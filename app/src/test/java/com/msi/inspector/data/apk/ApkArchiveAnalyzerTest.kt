@@ -35,7 +35,7 @@ class ApkArchiveAnalyzerTest {
             createApkArchive("classes.dex" to dex)
         )
 
-        assertTrue(result.codeIndicators.contains("تحميل كود ديناميكي")
+        assertTrue(result.codeIndicators.contains("تحميل كود ديناميكي"))
     }
 
     @Test
