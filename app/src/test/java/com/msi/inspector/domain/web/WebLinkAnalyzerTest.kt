@@ -39,4 +39,15 @@ class WebLinkAnalyzerTest {
         assertEquals("example.com", result.host)
         assertEquals("https://example.com/page", result.normalizedUrl)
     }
+    @Test
+    fun rejectsNonHttpSchemesInsteadOfTreatingThemAsWebLinks() {
+        val fileResult = WebLinkAnalyzer.analyze("file:///data/local/tmp/page.html")
+        val ftpResult = WebLinkAnalyzer.analyze("ftp://example.com/file.apk")
+
+        assertEquals(WebLinkReviewLevel.REVIEW, fileResult.level)
+        assertEquals(null, fileResult.normalizedUrl)
+        assertEquals(WebLinkReviewLevel.REVIEW, ftpResult.level)
+        assertEquals(null, ftpResult.normalizedUrl)
+    }
+
 }
