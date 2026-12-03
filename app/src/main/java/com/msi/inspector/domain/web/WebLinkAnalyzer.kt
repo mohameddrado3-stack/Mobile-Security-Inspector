@@ -45,6 +45,10 @@ object WebLinkAnalyzer {
         val normalized = if ("://" in candidate) candidate else "https://$candidate"
         val uri = runCatching { URI(normalized) }.getOrNull()
             ?: return invalid(input, normalized)
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        if (scheme != "http" && scheme != "https") {
+            return invalid(input, normalized)
+        }
         val host = uri.host?.trim('[', ']')
             ?: uri.rawAuthority?.substringAfterLast('@')?.substringBefore(':')?.trim('[', ']')
             ?: return invalid(input, normalized)
