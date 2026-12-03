@@ -378,28 +378,51 @@ class MainActivity : FragmentActivity() {
 
 
     private fun loadActiveMonitoringPreference() {
-        if (!MsiMonitoringController.isEnabled(this)) {
-            activeMonitoringEnabled = false
-            return
-        }
-        val permissionGranted = hasNotificationPermission()
-        if (permissionGranted) {
-            activeMonitoringEnabled = true
-            if (!MsiMonitoringService.isRunning()) {
-                runCatching { MsiMonitoringController.enable(this) }.onFailure {
-                    activeMonitoringEnabled = false
-                    MsiMonitoringController.disable(this)
-                    Toast.makeText(
-                        this,
-                        "تعذر استئناف المراقبة النشطة.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        } else {
+        if (!hasNotificationPermission()) {
             activeMonitoringEnabled = false
             MsiMonitoringController.disable(this)
+            return
         }
+
+        if (MsiMonitoringController.isStartRequested(this)) {
+            activeMonitoringEnabled = false
+            reconcileMonitoringStartAfterDelay()
+            return
+        }
+
+        if (MsiMonitoringController.isEnabled(this) && MsiMonitoringService.isRunning()) {
+            activeMonitoringEnabled = true
+            return
+        }
+
+        if (MsiMonitoringController.isEnabled(this) && !MsiMonitoringService.isRunning()) {
+            activeMonitoringEnabled = false
+            MsiMonitoringController.disable(this)
+            Toast.makeText(
+                this,
+                "تم إيقاف المراقبة بعد توقف خدمتها بشكل غير متوقع. يمكنك تشغيلها يدويًا مرة أخرى من الأدوات.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        activeMonitoringEnabled = false
+    }
+
+    private fun reconcileMonitoringStartAfterDelay() {
+        window.decorView.postDelayed({
+            val started = MsiMonitoringController.isEnabled(this) &&
+                MsiMonitoringService.isRunning()
+            activeMonitoringEnabled = started
+            if (!started && MsiMonitoringController.isStartRequested(this)) {
+                MsiMonitoringController.markStartFailed(this)
+                Toast.makeText(
+                    this,
+                    "لم تكتمل بداية خدمة المراقبة. تم إيقاف المحاولة بدل تكرار تشغيلها عند فتح التطبيق.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }, MONITOR_START_TIMEOUT_MILLIS)
     }
 
     private fun configureActiveMonitoring(enabled: Boolean) {
@@ -422,19 +445,22 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun persistActiveMonitoringEnabled(enabled: Boolean) {
-        activeMonitoringEnabled = enabled
         if (!enabled) {
+            activeMonitoringEnabled = false
             MsiMonitoringController.disable(this)
             return
         }
+
+        activeMonitoringEnabled = false
         try {
             MsiMonitoringController.enable(this)
+            reconcileMonitoringStartAfterDelay()
         } catch (_: Exception) {
             activeMonitoringEnabled = false
-            MsiMonitoringController.disable(this)
+            MsiMonitoringController.markStartFailed(this)
             Toast.makeText(
                 this,
-                "تعذر تشغيل خدمة المراقبة. افتح التطبيق وحاول مرة أخرى.",
+                "تعذر إرسال طلب تشغيل خدمة المراقبة. لم يتم حفظها كمفعّلة.",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -542,6 +568,7 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         private const val MAX_SHARED_TEXT_LENGTH = 4096
+        private const val MONITOR_START_TIMEOUT_MILLIS = 2_500L
         const val EXTRA_SHORTCUT = "com.msi.inspector.shortcut"
         const val ACTION_SHORTCUT_SCAN = "com.msi.inspector.action.SCAN"
         const val ACTION_SHORTCUT_PERMISSIONS = "com.msi.inspector.action.PERMISSIONS"
