@@ -8,6 +8,7 @@ import java.util.Enumeration
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.Locale
 
 data class ApkArchiveAnalysis(
     val sha256: String,
@@ -21,7 +22,7 @@ data class ApkArchiveAnalysis(
 
 object ApkArchiveAnalyzer {
     private const val MAX_ENTRIES = 20_000
-    private const val MAX_TOTAL_EXPANDED_BYTES = 1_073_741_824L
+    private const val MAX_TOTAL_EXPANDED_BYTES = 536_870_912L
     private const val DEX_HEADER_SIZE = 112
     private const val DEX_SCAN_TAIL_SIZE = 160
 
@@ -64,6 +65,7 @@ object ApkArchiveAnalyzer {
 
         ZipFile(file).use { zip ->
             val entries: Enumeration<out ZipEntry> = zip.entries()
+            var expansionLimitReached = false
             while (entries.hasMoreElements()) {
                 val entry = entries.nextElement()
                 entryCount += 1
@@ -82,7 +84,7 @@ object ApkArchiveAnalyzer {
                     warnings += "تم العثور على مسار غير معتاد داخل الأرشيف."
                 }
 
-                val lowerName = name.lowercase()
+                val lowerName = name.lowercase(Locale.ROOT)
                 val isDex = lowerName.matches(Regex("classes(\\d+)?\\.dex"))
                 if (isDex) dexCount += 1
                 if (lowerName.endsWith(".so")) nativeCount += 1
@@ -106,10 +108,16 @@ object ApkArchiveAnalyzer {
                     while (true) {
                         val count = input.read(buffer)
                         if (count < 0) break
+                        if (count.toLong() > MAX_TOTAL_EXPANDED_BYTES - expandedTotal) {
+                            warnings += "تجاوز الحجم الفعلي المفكوك حد الفحص؛ لم تكتمل مراجعة الأرشيف."
+                            integrityVerified = false
+                            expansionLimitReached = true
+                            break
+                        }
                         crc.update(buffer, 0, count)
                         expandedTotal += count
 
-                        if (isDex && headerSize < DEX_HEADER_SIZE) {
+                        if (isDex && headerSize < DEX_HEADER_SIZE)
                             val copyCount = minOf(count, DEX_HEADER_SIZE - headerSize)
                             System.arraycopy(buffer, 0, header, headerSize, copyCount)
                             headerSize += copyCount
@@ -132,7 +140,9 @@ object ApkArchiveAnalyzer {
                     }
                 }
 
-                if (entry.crc >= 0L && crc.value != entry.crc) {
+                if (expansionLimitReached) break
+
+                if (entry.crc >= 0L && crc.value != entry.crc)
                     warnings += "فشل التحقق من سلامة أحد عناصر الأرشيف."
                     integrityVerified = false
                 } else if (entry.crc < 0L) {
