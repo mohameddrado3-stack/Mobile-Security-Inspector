@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.database.ContentObserver
 import android.graphics.Color
 import android.net.Uri
@@ -16,9 +17,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.widget.RemoteViews
 import android.provider.Settings
-import android.content.pm.ServiceInfo
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -46,19 +46,25 @@ class MsiMonitoringService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        running = true
-        createNotificationChannel()
-        registerPackageReceiver()
-        registerSettingsObservers()
+        running = false
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (!MsiMonitoringController.isEnabled(applicationContext)) {
+        if (intent?.action == ACTION_STOP) {
+            MsiMonitoringController.disable(applicationContext)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        if (!MsiMonitoringController.isStartRequested(applicationContext) &&
+            !MsiMonitoringController.isEnabled(applicationContext)
+        ) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
 
         try {
+            createNotificationChannel()
             val notification = buildNotification(loadSavedStatus())
             if (Build.VERSION.SDK_INT >= 34) {
                 ServiceCompat.startForeground(
@@ -70,14 +76,26 @@ class MsiMonitoringService : Service() {
             } else {
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, 0)
             }
-        } catch (_: Exception) {
-            MsiMonitoringController.disable(applicationContext)
+
+            running = true
+            MsiMonitoringController.markStarted(applicationContext)
+
+            runCatching { registerPackageReceiver() }
+            runCatching { registerSettingsObservers() }
+            MsiMonitoringController.queueEventScan(applicationContext)
+            return START_STICKY
+        } catch (exception: Exception) {
+            running = false
+            MsiMonitoringController.markStartFailed(applicationContext)
+            runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+            Toast.makeText(
+                applicationContext,
+                "تعذر بدء المراقبة. أوقف MSI التشغيل التلقائي حتى لا يتكرر إغلاق التطبيق.",
+                Toast.LENGTH_LONG
+            ).show()
             stopSelf(startId)
             return START_NOT_STICKY
         }
-
-        MsiMonitoringController.queueEventScan(applicationContext)
-        return START_STICKY
     }
 
     override fun onDestroy() {
@@ -86,12 +104,10 @@ class MsiMonitoringService : Service() {
             packageReceiverRegistered = false
         }
         if (settingsObserverRegistered) {
-            runCatching {
-                contentResolver.unregisterContentObserver(settingsObserver)
-            }
+            runCatching { contentResolver.unregisterContentObserver(settingsObserver) }
             settingsObserverRegistered = false
         }
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         running = false
         super.onDestroy()
     }
@@ -152,7 +168,7 @@ class MsiMonitoringService : Service() {
     }
 
     private fun buildNotification(status: MsiNotificationStatus): Notification {
-        val notificationColor = colorFor(status)
+        val color = colorFor(status)
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(MainActivity.EXTRA_SHORTCUT, SHORTCUT_MONITORING)
@@ -164,27 +180,31 @@ class MsiMonitoringService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val pulseView = createPulseView(packageName, notificationColor)
+        val statusText = when (status) {
+            MsiNotificationStatus.SAFE -> "لا توجد تغيّرات تحتاج مراجعة في آخر فحص"
+            MsiNotificationStatus.REVIEW -> "توجد مؤشرات تحتاج مراجعة"
+            MsiNotificationStatus.ALERT -> "تم رصد مؤشر أمان يستحق الانتباه"
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_msi_notification)
-            .setColor(notificationColor)
+            .setColor(color)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setContentTitle("MSI • المراقبة النشطة")
+            .setContentText(statusText)
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "$statusText. الرصد محلي ويغطي تغيّرات التطبيقات وإعدادات Android المحددة فقط."
+                )
+            )
             .setContentIntent(openPendingIntent)
-            .setCustomContentView(pulseView)
-            .setCustomBigContentView(pulseView)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }
-
-    private fun createPulseView(viewPackage: String, color: Int): RemoteViews =
-        RemoteViews(viewPackage, R.layout.notification_monitoring_pulse).apply {
-            setTextColor(R.id.monitor_notification_pulse_bright, color)
-            setTextColor(R.id.monitor_notification_pulse_dim, color)
-        }
 
     private fun loadSavedStatus(): MsiNotificationStatus {
         val saved = getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -206,6 +226,7 @@ class MsiMonitoringService : Service() {
         private const val PREFERENCES_NAME = "msi_preferences"
         private const val KEY_NOTIFICATION_STATUS = "monitor_notification_status"
         private const val SHORTCUT_MONITORING = "monitoring"
+        private const val ACTION_STOP = "com.msi.inspector.action.STOP_MONITORING"
 
         @Volatile
         private var running = false
@@ -223,11 +244,6 @@ class MsiMonitoringService : Service() {
             ) return
 
             runCatching {
-                appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-                    .edit()
-                    .putString(KEY_NOTIFICATION_STATUS, status.name)
-                    .apply()
-
                 val color = when (status) {
                     MsiNotificationStatus.SAFE -> Color.rgb(112, 231, 209)
                     MsiNotificationStatus.REVIEW -> Color.rgb(255, 193, 7)
@@ -242,28 +258,29 @@ class MsiMonitoringService : Service() {
                     },
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                val pulseView = RemoteViews(
-                    appContext.packageName,
-                    R.layout.notification_monitoring_pulse
-                ).apply {
-                    setTextColor(R.id.monitor_notification_pulse_bright, color)
-                    setTextColor(R.id.monitor_notification_pulse_dim, color)
+                val statusText = when (status) {
+                    MsiNotificationStatus.SAFE -> "لا توجد تغيّرات تحتاج مراجعة"
+                    MsiNotificationStatus.REVIEW -> "توجد مؤشرات تحتاج مراجعة"
+                    MsiNotificationStatus.ALERT -> "تم رصد مؤشر أمان يستحق الانتباه"
                 }
                 val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_msi_notification)
                     .setColor(color)
                     .setCategory(NotificationCompat.CATEGORY_SERVICE)
                     .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setContentTitle("MSI • المراقبة النشطة")
+                    .setContentText(statusText)
                     .setContentIntent(openPendingIntent)
-                    .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                    .setCustomContentView(pulseView)
-                    .setCustomBigContentView(pulseView)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setShowWhen(false)
                     .setPriority(NotificationCompat.PRIORITY_LOW)
                     .build()
 
+                appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_NOTIFICATION_STATUS, status.name)
+                    .apply()
                 appContext.getSystemService(NotificationManager::class.java)
                     .notify(NOTIFICATION_ID, notification)
             }
