@@ -328,7 +328,7 @@ fun ApkScannerScreen() {
                         val isDangerous = permission in report.dangerousPermissions
                         Text(
                             if (isDangerous) "$permission • حساسة" else permission,
-                            color = if (isDangerous) MaterialTheme.colorScheme.tertiary
+                            color = if (isDangerous && !verifiedSystem) MaterialTheme.colorScheme.tertiary
                             else MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -338,7 +338,18 @@ fun ApkScannerScreen() {
 
             if (report.dangerousPermissions.isNotEmpty()) {
                 MsiCard {
-                    Text("الصلاحيات الحساسة المطلوبة", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (verifiedSystem) "صلاحيات حساسة معلنة من تطبيق النظام"
+                        else "الصلاحيات الحساسة المطلوبة",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    if (verifiedSystem) {
+                        Text(
+                            "تم التحقق من توقيع تطبيق النظام؛ هذه الصلاحيات لا ترفع درجة الخطر بمفردها.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     report.dangerousPermissions.forEach { permission ->
                         Text(permission, style = MaterialTheme.typography.bodySmall)
                     }
