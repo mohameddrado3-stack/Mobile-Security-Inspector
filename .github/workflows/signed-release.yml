@@ -32,7 +32,7 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Restore private signing key
+      - name: Restore and normalize private signing key
         shell: bash
         env:
           MSI_KEYSTORE_BASE64: ${{ secrets.MSI_KEYSTORE_BASE64 }}
@@ -48,16 +48,43 @@ jobs:
               exit 1
             fi
           done
-          KEYSTORE_PATH="$RUNNER_TEMP/msi-release-signing.jks"
-          printf '%s' "$MSI_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH"
-          chmod 600 "$KEYSTORE_PATH"
+
+          SOURCE_KEYSTORE="$RUNNER_TEMP/msi-release-source.keystore"
+          printf '%s' "$MSI_KEYSTORE_BASE64" | base64 --decode > "$SOURCE_KEYSTORE"
+          test -s "$SOURCE_KEYSTORE"
+          chmod 600 "$SOURCE_KEYSTORE"
+
+          if keytool -list -keystore "$SOURCE_KEYSTORE" -storetype PKCS12 -storepass "$MSI_KEYSTORE_PASSWORD" -alias "$MSI_KEY_ALIAS" >/dev/null 2>&1; then
+            SOURCE_STORE_TYPE="PKCS12"
+          elif keytool -list -keystore "$SOURCE_KEYSTORE" -storetype JKS -storepass "$MSI_KEYSTORE_PASSWORD" -alias "$MSI_KEY_ALIAS" >/dev/null 2>&1; then
+            SOURCE_STORE_TYPE="JKS"
+          else
+            echo "Signing keystore could not be opened with the configured store password and alias." >&2
+            exit 1
+          fi
+
+          ANDROID_KEYSTORE="$RUNNER_TEMP/msi-release-android.jks"
+          keytool -importkeystore \
+            -srckeystore "$SOURCE_KEYSTORE" \
+            -srcstoretype "$SOURCE_STORE_TYPE" \
+            -srcstorepass "$MSI_KEYSTORE_PASSWORD" \
+            -srcalias "$MSI_KEY_ALIAS" \
+            -srckeypass "$MSI_KEY_PASSWORD" \
+            -destkeystore "$ANDROID_KEYSTORE" \
+            -deststoretype JKS \
+            -deststorepass "$MSI_KEYSTORE_PASSWORD" \
+            -destkeypass "$MSI_KEY_PASSWORD" \
+            -noprompt
+          chmod 600 "$ANDROID_KEYSTORE"
+          keytool -list -keystore "$ANDROID_KEYSTORE" -storetype JKS -storepass "$MSI_KEYSTORE_PASSWORD" -alias "$MSI_KEY_ALIAS" >/dev/null
+
           {
-            echo "MSI_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "MSI_KEYSTORE_PATH=$ANDROID_KEYSTORE"
             echo "MSI_KEYSTORE_PASSWORD=$MSI_KEYSTORE_PASSWORD"
             echo "MSI_KEY_ALIAS=$MSI_KEY_ALIAS"
             echo "MSI_KEY_PASSWORD=$MSI_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
+          echo "Signing keystore validated and normalized for Android Gradle."
 
       - name: Run lint and unit tests
         run: |
