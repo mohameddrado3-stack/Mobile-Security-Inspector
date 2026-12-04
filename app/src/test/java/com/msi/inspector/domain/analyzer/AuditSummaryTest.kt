@@ -36,6 +36,27 @@ class AuditSummaryTest {
         assertEquals(1, summary.activeSpecialAccess)
     }
 
+    @Test
+    fun platformPrivilegesDoNotInflateThirdPartyPermissionCounters() {
+        val userApp = app("com.example.user").copy(
+            grantedSensitive = listOf("android.permission.CAMERA"),
+            requestedSpecialAccess = listOf("accessibility")
+        )
+        val systemApp = app("com.android.platform").copy(
+            isSystem = true,
+            grantedSensitive = listOf("android.permission.CAMERA"),
+            requestedSpecialAccess = listOf("accessibility")
+        )
+
+        val summary = AuditSummary.from(listOf(userApp, systemApp))
+
+        assertEquals(1, summary.systemApplications)
+        assertEquals(1, summary.userApplications)
+        assertEquals(1, summary.applicationsWithSensitivePermissions)
+        assertEquals(1, summary.requestedSpecialAccess)
+        assertEquals(0, summary.activeSpecialAccess)
+    }
+
     private fun app(packageName: String) = AppAudit(
         label = packageName,
         packageName = packageName,
