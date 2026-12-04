@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.msi.inspector.data.apk.AndroidApkInspector
+import com.msi.inspector.data.history.SecurityInspectionHistoryStore
 import com.msi.inspector.design.components.MsiCard
 import com.msi.inspector.design.components.MsiSectionHeading
 import com.msi.inspector.design.components.MsiStatusChip
@@ -37,12 +38,16 @@ import com.msi.inspector.domain.model.ApkSystemPackageStatus
 import com.msi.inspector.domain.model.ApkInspectionResult
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.Date
 
 @Composable
 fun ApkScannerScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val inspector = remember(context) { AndroidApkInspector(context) }
+    val historyStore = remember(context) { SecurityInspectionHistoryStore(context) }
+    var recentHistory by remember { mutableStateOf(historyStore.load(SecurityInspectionHistoryStore.TYPE_APK)) }
     var result by remember { mutableStateOf<ApkInspectionResult?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -54,7 +59,18 @@ fun ApkScannerScreen() {
             scanning = true
             scope.launch {
                 try {
-                    result = inspector.inspect(uri)
+                    val inspected = inspector.inspect(uri)
+                    result = inspected
+                    val assessment = ApkRiskEvaluator.evaluate(inspected)
+                    historyStore.record(
+                        type = SecurityInspectionHistoryStore.TYPE_APK,
+                        target = inspected.packageName,
+                        verdict = assessment.label,
+                        score = assessment.score.takeIf {
+                            assessment.band != ApkRiskBand.INTEGRITY_UNVERIFIED
+                        }
+                    )
+                    recentHistory = historyStore.load(SecurityInspectionHistoryStore.TYPE_APK)
                 } catch (exception: Exception) {
                     error = exception.localizedMessage?.takeIf(String::isNotBlank)
                         ?: "تعذر فحص الملف المحدد."
@@ -90,6 +106,36 @@ fun ApkScannerScreen() {
             }
             error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        if (recentHistory.isNotEmpty()) {
+            MsiCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("آخر فحوص APK", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = {
+                        historyStore.clear(SecurityInspectionHistoryStore.TYPE_APK)
+                        recentHistory = emptyList()
+                    }) {
+                        Text("مسح")
+                    }
+                }
+                recentHistory.take(5).forEach { entry ->
+                    Text(entry.target, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        buildString {
+                            append(entry.verdict)
+                            entry.score?.let { append(" • $it/100") }
+                            append(" • ")
+                            append(SimpleDateFormat("dd/MM HH:mm", Locale.ROOT).format(Date(entry.scannedAt)))
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         }
 
