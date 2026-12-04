@@ -19,10 +19,11 @@ object AppAuditAnalyzer {
         val applications = evidence.applications
             .map { analyzeApplication(it, evidence.completedAt) }
             .sortedWith(
-                compareByDescending<AppAudit> { it.specialAccessReasons.isNotEmpty() }
-                    .thenByDescending { it.hasIncompleteEvidence }
-                    .thenByDescending { it.requestedSpecialAccess.isNotEmpty() }
-                    .thenByDescending { it.grantedSensitive.size }
+                compareBy<AppAudit> { it.isSystem }
+                    .thenByDescending { it.specialAccessReasons.isNotEmpty() }
+                    .thenByDescending { it.hasIncompleteEvidence && !it.isSystem }
+                    .thenByDescending { !it.isSystem && it.requestedSpecialAccess.isNotEmpty() }
+                    .thenByDescending { if (it.isSystem) 0 else it.grantedSensitive.size }
                     .thenBy { it.label.lowercase(Locale.ROOT) }
             )
         return ScanSnapshot(
