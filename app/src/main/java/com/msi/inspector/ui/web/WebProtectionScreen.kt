@@ -188,12 +188,12 @@ fun WebProtectionScreen(
     val combinedScore = maxOf(linkScore, pageRiskScore)
     val verdictText = when {
         pageThreat || combinedScore >= 65 -> "خطر مرتفع"
-        combinedScore >= 25 -> "يحتاج مراجعة"
+        combinedScore >= 12 -> "يحتاج مراجعة"
         else -> "مؤشرات منخفضة"
     }
     val verdictColor = when {
         pageThreat || combinedScore >= 65 -> MaterialTheme.colorScheme.error
-        combinedScore >= 25 -> MaterialTheme.colorScheme.tertiary
+        combinedScore >= 12 -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.primary
     }
 
@@ -468,7 +468,7 @@ fun WebProtectionScreen(
                 }
                 if (pageThreat) {
                     MsiStatusChip("تم حظر التهديد", MaterialTheme.colorScheme.error)
-                } else if (pageRiskScore >= 40) {
+                } else if (pageRiskScore >= 65) {
                     MsiStatusChip("مؤشرات صفحة مرتفعة", MaterialTheme.colorScheme.error)
                 } else if (pageRiskScore > 0) {
                     MsiStatusChip("مراجعة محتوى الصفحة", MaterialTheme.colorScheme.tertiary)
