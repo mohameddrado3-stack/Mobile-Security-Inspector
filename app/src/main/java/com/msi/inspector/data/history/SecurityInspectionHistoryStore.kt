@@ -4,6 +4,9 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.net.IDN
+import java.net.URI
+import java.util.Locale
 
 data class SecurityInspectionHistoryEntry(
     val id: String,
@@ -28,8 +31,7 @@ class SecurityInspectionHistoryStore(context: Context) {
         score: Int?
     ) {
         val safeType = type.takeIf { it == TYPE_APK || it == TYPE_WEB } ?: return
-        val safeTarget = target.trim().take(MAX_TARGET_LENGTH)
-        if (safeTarget.isBlank()) return
+        val safeTarget = sanitizeTarget(safeType, target) ?: return
 
         val records = load().toMutableList()
         records.add(
@@ -113,6 +115,24 @@ class SecurityInspectionHistoryStore(context: Context) {
             )
         }
         preferences.edit().putString(KEY_RECORDS, json.toString()).apply()
+    }
+
+    private fun sanitizeTarget(type: String, rawTarget: String): String? {
+        val trimmed = rawTarget.trim()
+        if (trimmed.isBlank()) return null
+        return when (type) {
+            TYPE_WEB -> {
+                val candidate = if ("://" in trimmed) trimmed else "https://$trimmed"
+                val host = runCatching { URI(candidate).host }.getOrNull() ?: return null
+                runCatching { IDN.toASCII(host).lowercase(Locale.ROOT) }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() && it.length <= MAX_TARGET_LENGTH }
+            }
+            TYPE_APK -> trimmed
+                .takeIf { it.matches(Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")) }
+                ?.takeIf { it.length <= MAX_TARGET_LENGTH }
+            else -> null
+        }
     }
 
     companion object {
