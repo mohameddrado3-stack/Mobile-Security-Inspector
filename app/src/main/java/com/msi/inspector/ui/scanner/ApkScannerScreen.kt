@@ -63,27 +63,19 @@ fun ApkScannerScreen() {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        MsiSectionHeading(
-            "فحص ملف APK",
-            "افحص بيانات الملف وصلاحياته قبل أن تقرر فتح مثبّت Android."
-        )
+        MsiSectionHeading("فحص ملف APK")
         MsiCard {
-            Text("فحص محلي قبل التثبيت", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "يقرأ MSI بيانات Manifest والتوقيع، ويفحص سلامة عناصر ZIP وترويسات DEX ويبحث عن مراجع برمجية حساسة. لا يثبت الملف ولا يشغّله أثناء الفحص.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
+            Text("اختر ملف APK من ملفات الجهاز.", style = MaterialTheme.typography.bodyMedium)
             Button(
-                onClick = { picker.launch(arrayOf("application/vnd.android.package-archive")) },
+                onClick = { picker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !scanning
             ) {
-                Text(if (scanning) "جارٍ فحص الملف..." else "اختيار ملف APK")
+                Text(if (scanning) "جارٍ الفحص..." else "اختيار ملف APK")
             }
             if (scanning) {
                 Text(
-                    "يتم تحليل الملف محليًا. الملفات الأكبر من 512 ميجابايت غير مدعومة.",
+                    "الحد الأقصى لحجم الملف 512 ميجابايت.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -132,7 +124,7 @@ fun ApkScannerScreen() {
                     )
                 }
                 Text(
-                    "هذه مراجعة ساكنة محلية وليست محرك مكافحة فيروسات كاملًا. لا تشغّل الملف، ولا تفحص سلوكه أثناء التشغيل، ولا تملك قاعدة سمعة عالمية؛ عدم ظهور مؤشرات لا يثبت أن الملف آمن.",
+                    "النتيجة مبنية على محتويات الملف ولا تضمن سلامته أثناء التشغيل.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
