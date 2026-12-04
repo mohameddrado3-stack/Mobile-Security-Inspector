@@ -1,3 +1,9 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
 val releaseSigningEnvironment = listOf(
     "MSI_KEYSTORE_PATH",
     "MSI_KEYSTORE_PASSWORD",
@@ -11,11 +17,6 @@ require(configuredSigningValues == 0 || configuredSigningValues == releaseSignin
 }
 val hasReleaseSigning = configuredSigningValues == releaseSigningEnvironment.size
 
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
-}
 
 android {
     testOptions {
