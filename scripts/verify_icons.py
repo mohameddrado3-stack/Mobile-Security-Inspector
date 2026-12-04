@@ -16,6 +16,7 @@ SOURCE = ROOT / "app/src"
 BANNED_MD5 = "79ed9d4cc9bf04a737849985ba2d774d"
 LEGACY_PNG_NAMES = {
     "ic_launcher_foreground.png",
+    "ic_launcher.png",
     "msi_brand_icon.png",
     "msi_launcher_background.png",
     "msi_launcher_foreground.png",
