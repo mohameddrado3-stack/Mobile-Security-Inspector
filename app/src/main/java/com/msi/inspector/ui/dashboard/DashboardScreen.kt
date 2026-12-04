@@ -1,5 +1,10 @@
 package com.msi.inspector.ui.dashboard
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -104,18 +110,26 @@ fun DashboardScreen(
         else -> R.drawable.ic_msi_shield
     }
     val indicatorDescription = when (indicatorTitle) {
-        "بيانات غير مكتملة" ->
-            "توجد تطبيقات لم يتمكن Android من إتاحة كل بياناتها أو تعذّر تصنيف بعض صلاحياتها. افتح الفلتر لمراجعتها؛ نقص البيانات ليس دليلًا على الضرر ولا على السلامة."
-        "بيانات الفحص غير محمّلة" ->
-            "يوجد سجل سابق، لكن تفاصيل قائمة التطبيقات لم تُحمّل بعد. أعد الفحص لقراءة الحالة الحالية."
-        "لم تظهر تطبيقات" ->
-            "اكتمل الفحص وحُفظت نتيجته، لكن Android لم يُرجع تطبيقات قابلة للعرض في هذه القراءة."
-        "هادئ" ->
-            "لم تظهر مؤشرات الوصول الخاص المحددة ضمن البيانات التي أمكن قراءتها. هذا ليس تقييمًا شاملًا لأمان الجهاز أو التطبيقات."
-        else ->
-            "مؤشر إرشادي مبني على إعدادات الوصول الخاصة النشطة والطلبات المعلنة، وليس حكمًا على أن التطبيق ضار أو آمن."
+        "بيانات غير مكتملة" -> "بعض بيانات التطبيقات غير متاحة؛ النقص لا يعني وجود خطر."
+        "بيانات الفحص غير محمّلة" -> "أعد الفحص لتحميل القائمة الحالية."
+        "لم تظهر تطبيقات" -> "لم يُرجع Android تطبيقات قابلة للعرض."
+        "هادئ" -> "لم تظهر مؤشرات الوصول الخاص المحددة في آخر فحص."
+        else -> "توجد مؤشرات وصول خاص نشطة تحتاج مراجعة السياق."
     }
     val previous = state.history.getOrNull(1)
+    val ambientMotion = rememberInfiniteTransition(label = "dashboard-ambient")
+    val heroPulse by ambientMotion.animateFloat(
+        initialValue = 0.97f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
+        label = "hero-pulse"
+    )
+    val heroGlow by ambientMotion.animateFloat(
+        initialValue = 0.20f,
+        targetValue = 0.34f,
+        animationSpec = infiniteRepeatable(tween(2200), RepeatMode.Reverse),
+        label = "hero-glow"
+    )
     PullToRefreshBox(
         isRefreshing = state.isScanning,
         onRefresh = onScan,
@@ -136,12 +150,12 @@ fun DashboardScreen(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            indicatorAccent.copy(alpha = 0.16f),
+                            indicatorAccent.copy(alpha = heroGlow),
                             MaterialTheme.colorScheme.surface
                         )
                     )
                 )
-                .border(1.dp, indicatorAccent.copy(alpha = 0.30f), HeroShape)
+                .border(1.dp, indicatorAccent.copy(alpha = heroGlow + 0.08f), HeroShape)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -149,7 +163,15 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MsiIconBadge(iconRes = indicatorIcon, tint = indicatorAccent, size = 56.dp)
+                MsiIconBadge(
+                    iconRes = indicatorIcon,
+                    tint = indicatorAccent,
+                    size = 56.dp,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = heroPulse
+                        scaleY = heroPulse
+                    }
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         "مؤشر الانتباه",
