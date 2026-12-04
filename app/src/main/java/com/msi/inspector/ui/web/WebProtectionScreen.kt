@@ -186,12 +186,15 @@ fun WebProtectionScreen(
 
     val linkScore = currentAnalysis?.riskScore ?: 0
     val combinedScore = maxOf(linkScore, pageRiskScore)
+    val invalidLink = currentAnalysis != null && currentAnalysis.normalizedUrl == null
     val verdictText = when {
+        invalidLink -> "رابط غير صالح"
         pageThreat || combinedScore >= 65 -> "خطر مرتفع"
         combinedScore >= 12 -> "يحتاج مراجعة"
         else -> "مؤشرات منخفضة"
     }
     val verdictColor = when {
+        invalidLink -> MaterialTheme.colorScheme.tertiary
         pageThreat || combinedScore >= 65 -> MaterialTheme.colorScheme.error
         combinedScore >= 12 -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.primary
@@ -276,7 +279,7 @@ fun WebProtectionScreen(
                     ) {
                         MsiStatusChip(verdictText, verdictColor)
                         Text(
-                            "${report.riskScore}/100",
+                            if (report.normalizedUrl == null) "—" else "${report.riskScore}/100",
                             color = verdictColor,
                             style = MaterialTheme.typography.titleSmall
                         )
