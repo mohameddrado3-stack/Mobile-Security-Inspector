@@ -46,9 +46,10 @@ data class AppAudit(
 
     val status: AuditStatus
         get() = when {
-            hasIncompleteEvidence -> AuditStatus.INCOMPLETE
+            isSystem && hasIncompleteEvidence -> AuditStatus.INCOMPLETE
             isSystem -> AuditStatus.INFORMATIONAL
             specialAccessReasons.isNotEmpty() -> AuditStatus.REVIEW
+            hasIncompleteEvidence -> AuditStatus.INCOMPLETE
             requestedSpecialAccess.isNotEmpty() -> AuditStatus.REQUESTED
             grantedSensitive.isNotEmpty() -> AuditStatus.SENSITIVE
             else -> AuditStatus.INFORMATIONAL
