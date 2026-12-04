@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.msi.inspector.R
 import com.msi.inspector.design.components.MsiCard
 import com.msi.inspector.design.components.MsiIconBadge
@@ -22,6 +23,9 @@ import com.msi.inspector.design.components.MsiStatusChip
 @Composable
 fun ActiveMonitoringCard(
     enabled: Boolean,
+    isRestoring: Boolean = false,
+    lastScanAt: Long? = null,
+    hasLastScanError: Boolean = false,
     onEnabledChanged: (Boolean) -> Unit
 ) {
     MsiCard {
@@ -54,6 +58,11 @@ fun ActiveMonitoringCard(
                 onCheckedChange = onEnabledChanged,
                 modifier = Modifier.semantics {
                     contentDescription = "مراقبة تغيّرات إعدادات أمان Android"
+                    stateDescription = when {
+                        isRestoring -> "جارٍ استعادة خدمة المراقبة"
+                        enabled -> "المراقبة مفعّلة"
+                        else -> "المراقبة متوقفة"
+                    }
                 }
             )
         }
@@ -63,10 +72,16 @@ fun ActiveMonitoringCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             MsiStatusChip(
-                text = if (enabled) stringResource(R.string.monitor_card_enabled)
-                else stringResource(R.string.monitor_card_disabled),
-                color = if (enabled) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant
+                text = when {
+                    isRestoring -> "جارٍ استعادة الخدمة"
+                    enabled -> stringResource(R.string.monitor_card_enabled)
+                    else -> stringResource(R.string.monitor_card_disabled)
+                },
+                color = when {
+                    isRestoring -> MaterialTheme.colorScheme.tertiary
+                    enabled -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
             )
             Text(
                 "اختياري",
@@ -74,6 +89,20 @@ fun ActiveMonitoringCard(
                 style = MaterialTheme.typography.labelSmall
             )
         }
+        Text(
+            when {
+                hasLastScanError -> "تعذرت آخر محاولة فحص مراقبة. سيحاول MSI الفحص مرة أخرى وفق الجدولة."
+                lastScanAt != null -> "آخر فحص مراقبة ناجح: " + java.text.DateFormat.getDateTimeInstance(
+                    java.text.DateFormat.MEDIUM,
+                    java.text.DateFormat.SHORT
+                ).format(java.util.Date(lastScanAt))
+                enabled -> "لم يكتمل فحص مراقبة ناجح بعد."
+                else -> "لا توجد قراءة مراقبة سابقة."
+            },
+            color = if (hasLastScanError) MaterialTheme.colorScheme.tertiary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
         Text(
             stringResource(R.string.monitor_card_description),
             color = MaterialTheme.colorScheme.onSurfaceVariant,

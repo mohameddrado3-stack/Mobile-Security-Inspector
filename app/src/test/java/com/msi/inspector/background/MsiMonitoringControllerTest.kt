@@ -34,7 +34,7 @@ class MsiMonitoringControllerTest {
         val context = RuntimeEnvironment.getApplication()
         MsiMonitoringController.recordScanFailed(context, "IllegalStateException: private detail")
 
-        assertEquals("IllegalStateExceptionprivatedetail", MsiMonitoringController.lastScanError(context))
+        assertEquals("IllegalStateException", MsiMonitoringController.lastScanError(context))
         assertNull(MsiMonitoringController.lastScanCompletedAt(context))
 
         MsiMonitoringController.recordScanSucceeded(context, 123456L)

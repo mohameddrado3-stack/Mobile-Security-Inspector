@@ -47,6 +47,8 @@ object MsiMonitoringController {
 
     fun recordScanFailed(context: Context, failureType: String) {
         val safeFailureType = failureType
+            .substringBefore(':')
+            .substringBefore(' ')
             .filter { it.isLetterOrDigit() || it == '_' }
             .take(48)
             .ifBlank { "UnknownFailure" }

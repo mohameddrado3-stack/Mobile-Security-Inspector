@@ -56,6 +56,9 @@ class MainActivity : FragmentActivity() {
     private var useDynamicColor by mutableStateOf(false)
     private var periodicScanEnabled by mutableStateOf(false)
     private var activeMonitoringEnabled by mutableStateOf(false)
+    private var activeMonitoringRestoring by mutableStateOf(false)
+    private var activeMonitoringLastScanAt by mutableStateOf<Long?>(null)
+    private var activeMonitoringHasScanError by mutableStateOf(false)
     private var monitoringRestoreCheckSequence = 0
     private var scanIntervalMinutes by mutableStateOf(PeriodicScanScheduler.DEFAULT_INTERVAL_MINUTES)
     private var permissionSetupVisible by mutableStateOf(false)
@@ -103,6 +106,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         loadActiveMonitoringPreference()
+        refreshMonitoringDiagnostics()
     }
 
     override fun onResume() {
@@ -154,6 +158,7 @@ class MainActivity : FragmentActivity() {
             permissionSetupWaitingForUsageAccess = false
             permissionSetupStep = if (permissionSetupUsageAccessGranted) 2 else 1
         }
+        refreshMonitoringDiagnostics()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -187,6 +192,9 @@ class MainActivity : FragmentActivity() {
                         periodicScanEnabled = periodicScanEnabled,
                         onPeriodicScanChanged = ::configurePeriodicScan,
                         activeMonitoringEnabled = activeMonitoringEnabled,
+                        activeMonitoringRestoring = activeMonitoringRestoring,
+                        activeMonitoringLastScanAt = activeMonitoringLastScanAt,
+                        activeMonitoringHasScanError = activeMonitoringHasScanError,
                         onActiveMonitoringChanged = ::configureActiveMonitoring,
                         scanIntervalMinutes = scanIntervalMinutes,
                         onScanIntervalMinutesChanged = ::saveScanIntervalMinutes,
@@ -406,15 +414,22 @@ class MainActivity : FragmentActivity() {
     }
 
 
+    private fun refreshMonitoringDiagnostics() {
+        activeMonitoringLastScanAt = MsiMonitoringController.lastScanCompletedAt(this)
+        activeMonitoringHasScanError = MsiMonitoringController.lastScanError(this) != null
+    }
+
     private fun loadActiveMonitoringPreference() {
         if (!hasNotificationPermission()) {
             monitoringRestoreCheckSequence += 1
+            activeMonitoringRestoring = false
             activeMonitoringEnabled = false
             MsiMonitoringController.disable(this)
             return
         }
 
         if (MsiMonitoringController.isStartRequested(this)) {
+            activeMonitoringRestoring = false
             activeMonitoringEnabled = false
             reconcileMonitoringStartAfterDelay()
             return
@@ -423,15 +438,18 @@ class MainActivity : FragmentActivity() {
         if (MsiMonitoringController.isEnabled(this)) {
             activeMonitoringEnabled = true
             if (MsiMonitoringService.isRunning()) {
+                activeMonitoringRestoring = false
                 monitoringRestoreCheckSequence += 1
                 updateWidgetMonitoringState(true)
             } else {
+                activeMonitoringRestoring = true
                 reconcileRestoredMonitoringAfterDelay()
             }
             return
         }
 
         monitoringRestoreCheckSequence += 1
+        activeMonitoringRestoring = false
         activeMonitoringEnabled = false
     }
 
@@ -447,11 +465,13 @@ class MainActivity : FragmentActivity() {
                 return@postDelayed
             }
             if (MsiMonitoringService.isRunning()) {
+                activeMonitoringRestoring = false
                 activeMonitoringEnabled = true
                 updateWidgetMonitoringState(true)
                 return@postDelayed
             }
 
+            activeMonitoringRestoring = false
             activeMonitoringEnabled = false
             MsiMonitoringController.markStartFailed(this)
             updateWidgetMonitoringState(false)
@@ -467,6 +487,7 @@ class MainActivity : FragmentActivity() {
         window.decorView.postDelayed({
             val started = MsiMonitoringController.isEnabled(this) &&
                 MsiMonitoringService.isRunning()
+            activeMonitoringRestoring = false
             activeMonitoringEnabled = started
             updateWidgetMonitoringState(started)
             if (!started && MsiMonitoringController.isStartRequested(this)) {
@@ -508,12 +529,14 @@ class MainActivity : FragmentActivity() {
 
     private fun persistActiveMonitoringEnabled(enabled: Boolean) {
         if (!enabled) {
+            activeMonitoringRestoring = false
             activeMonitoringEnabled = false
             MsiMonitoringController.disable(this)
             updateWidgetMonitoringState(false)
             return
         }
 
+        activeMonitoringRestoring = false
         activeMonitoringEnabled = false
         try {
             MsiMonitoringController.enable(this)
