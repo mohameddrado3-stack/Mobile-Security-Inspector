@@ -44,7 +44,7 @@ object WebLinkAnalyzer {
                 host = null,
                 level = WebLinkReviewLevel.REVIEW,
                 findings = listOf("لم يتم العثور على رابط صالح."),
-                riskScore = 100
+                riskScore = 0
             )
         }
 
@@ -147,7 +147,7 @@ object WebLinkAnalyzer {
         host = null,
         level = WebLinkReviewLevel.REVIEW,
         findings = listOf("تعذر تحليل بنية الرابط. لم يتم فتحه."),
-        riskScore = 100
+        riskScore = 0
     )
 
     private fun isIpAddress(host: String): Boolean {
