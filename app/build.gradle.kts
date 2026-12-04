@@ -5,6 +5,17 @@ plugins {
 }
 
 android {
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        error += listOf(
+            "IconDuplicates",
+            "IconDensities",
+            "IconLauncherShape",
+            "IconXmlAndPng"
+        )
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true

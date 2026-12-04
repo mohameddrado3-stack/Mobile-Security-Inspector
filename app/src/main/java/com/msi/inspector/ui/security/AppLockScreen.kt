@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
@@ -35,8 +36,8 @@ fun AppLockScreen(onUnlock: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
-            painter = painterResource(R.drawable.msi_brand_icon),
-            contentDescription = "شعار Mobile Security Inspector",
+            painter = painterResource(R.drawable.ic_msi_brand_mark),
+            contentDescription = stringResource(R.string.brand_mark_description),
             modifier = Modifier.size(92.dp).clip(CircleShape),
             contentScale = ContentScale.Fit
         )

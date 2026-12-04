@@ -3,7 +3,7 @@
     <shortcut
         android:shortcutId="scan_now"
         android:enabled="true"
-        android:icon="@drawable/ic_launcher_foreground"
+        android:icon="@drawable/ic_shortcut_scan"
         android:shortcutShortLabel="@string/shortcut_scan_short"
         android:shortcutLongLabel="@string/shortcut_scan_long">
         <intent
@@ -14,7 +14,7 @@
     <shortcut
         android:shortcutId="sensitive_permissions"
         android:enabled="true"
-        android:icon="@drawable/ic_launcher_foreground"
+        android:icon="@drawable/ic_shortcut_permissions"
         android:shortcutShortLabel="@string/shortcut_permissions_short"
         android:shortcutLongLabel="@string/shortcut_permissions_long">
         <intent
@@ -25,7 +25,7 @@
     <shortcut
         android:shortcutId="last_report"
         android:enabled="true"
-        android:icon="@drawable/ic_launcher_foreground"
+        android:icon="@drawable/ic_shortcut_report"
         android:shortcutShortLabel="@string/shortcut_history_short"
         android:shortcutLongLabel="@string/shortcut_history_long">
         <intent

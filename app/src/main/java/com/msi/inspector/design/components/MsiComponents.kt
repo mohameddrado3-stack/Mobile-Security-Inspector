@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -308,8 +309,8 @@ fun MsiBrandHeader() {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Image(
-            painter = painterResource(R.drawable.msi_brand_icon),
-            contentDescription = "شعار Mobile Security Inspector",
+            painter = painterResource(R.drawable.ic_msi_brand_mark),
+            contentDescription = stringResource(R.string.brand_mark_description),
             modifier = Modifier.size(44.dp).clip(CircleShape),
             contentScale = ContentScale.Fit
         )

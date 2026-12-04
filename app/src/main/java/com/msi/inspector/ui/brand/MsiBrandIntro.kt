@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -132,8 +133,8 @@ fun MsiBrandIntro(onFinished: () -> Unit) {
                 )
             }
             Image(
-                painter = painterResource(R.drawable.ic_launcher_foreground),
-                contentDescription = "Mobile Security Inspector",
+                painter = painterResource(R.drawable.ic_msi_brand_mark),
+                contentDescription = stringResource(R.string.brand_mark_description),
                 modifier = Modifier
                     .size(112.dp)
                     .graphicsLayer {
