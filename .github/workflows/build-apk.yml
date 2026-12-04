@@ -64,8 +64,8 @@ jobs:
           MANIFEST_FILE="/tmp/msi-release-manifest.xml"
           "$ANALYZER" manifest print "$APK" > "$MANIFEST_FILE"
           test "$TARGET_SDK" -ge 36
-          test "$VERSION_NAME" = "0.9.0"
-          test "$VERSION_CODE" -eq 12
+          test "$VERSION_NAME" = "1.0.0"
+          test "$VERSION_CODE" -eq 13
           test "$DEBUG_FLAG" = "true"
           if [ "$DEBUGGABLE" != "false" ]; then
             echo "Release APK must not be debuggable (actual: $DEBUGGABLE)" >&2
@@ -93,6 +93,10 @@ jobs:
           fi
           if ! grep -q 'WebViewFeature.SAFE_BROWSING_ENABLE' app/src/main/java/com/msi/inspector/ui/web/WebProtectionScreen.kt; then
             echo "Safe Browsing is not configured in the web protection screen" >&2
+            exit 1
+          fi
+          if ! grep -q 'MsiBrandIntro' app/src/main/java/com/msi/inspector/MainActivity.kt; then
+            echo "Cold-launch brand intro is missing" >&2
             exit 1
           fi
           if ! grep -q 'api.github.com/repos/mohameddrado3-stack/Mobile-Security-Inspector/releases/latest' app/src/main/java/com/msi/inspector/data/updates/GitHubReleaseChecker.kt; then
@@ -174,7 +178,7 @@ jobs:
       - name: Upload debug and unsigned release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mobile-security-inspector-v0.9.0-verification
+          name: mobile-security-inspector-v1.0.0-verification
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/release/app-release-unsigned.apk
