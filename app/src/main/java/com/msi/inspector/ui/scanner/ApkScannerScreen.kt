@@ -1,6 +1,7 @@
 package com.msi.inspector.ui.scanner
 
 import android.content.ClipData
+import android.content.Context
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
@@ -188,7 +189,11 @@ fun ApkScannerScreen() {
                     else "تعذر تأكيد سلامة جميع العناصر"
                 )
                 DetailRow("المكونات المصدّرة", report.exportedComponentCount.toString())
-                DetailRow("المكونات دون حماية", report.unprotectedExportedComponents.size.toString())
+                DetailRow(
+                    if (verifiedSystem) "مكونات نظام مصدّرة" else "مكونات مصدّرة دون حماية",
+                    if (verifiedSystem) report.exportedComponentCount.toString()
+                    else report.unprotectedExportedComponents.size.toString()
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -298,7 +303,18 @@ fun ApkScannerScreen() {
 
             if (report.unprotectedExportedComponents.isNotEmpty()) {
                 MsiCard {
-                    Text("مكوّنات Manifest المصدّرة دون حماية", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (verifiedSystem) "مكونات تطبيق النظام المصدّرة"
+                        else "مكوّنات Manifest المصدّرة دون حماية",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    if (verifiedSystem) {
+                        Text(
+                            "تمت مطابقة توقيع هذا الملف مع تطبيق النظام المثبت؛ تُعرض هذه المكونات للسياق ولا تُصنف خطرًا تلقائيًا.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     report.unprotectedExportedComponents.forEach { component ->
                         Text(component, style = MaterialTheme.typography.bodySmall)
                     }
