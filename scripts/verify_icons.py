@@ -26,6 +26,7 @@ SAFE_SHIELD_PATH = (
     "M54 24 C63 29 70 32 77 36 L77 51 C77 65 68 76 54 84 "
     "C40 76 31 65 31 51 L31 36 C38 32 45 29 54 24 Z"
 )
+SAFE_HANDLE_PATH = "M60 58 L75 73"
 errors: list[str] = []
 
 def require(condition: bool, message: str) -> None:
@@ -115,6 +116,12 @@ def scan_source() -> None:
                 shield is not None and shield.attrib.get("d") == SAFE_SHIELD_PATH,
                 f"shield path/safe-zone geometry changed in {path.name}",
             )
+            if path.name == "lens-shield.svg":
+                handle = next((node for node in svg.iter() if node.attrib.get("id") == "handle"), None)
+                require(
+                    handle is not None and handle.attrib.get("d") == SAFE_HANDLE_PATH,
+                    "Lens-Shield handle violates the launcher safe-zone margin",
+                )
         except ET.ParseError as exc:
             errors.append(f"invalid SVG {path.name}: {exc}")
 
