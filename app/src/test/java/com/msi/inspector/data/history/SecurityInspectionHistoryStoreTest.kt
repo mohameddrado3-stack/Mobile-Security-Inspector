@@ -1,6 +1,6 @@
 package com.msi.inspector.data.history
 
-import androidx.test.core.app.ApplicationProvider
+import org.robolectric.RuntimeEnvironment
 import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SecurityInspectionHistoryStoreTest {
-    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val context = RuntimeEnvironment.getApplication() as Context
 
     @Test
     fun webHistoryPersistsOnlyTheDomainNotTheFullUrl() {
