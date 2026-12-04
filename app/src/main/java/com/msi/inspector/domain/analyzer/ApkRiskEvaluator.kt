@@ -34,11 +34,11 @@ object ApkRiskEvaluator {
         } else if (report.systemPackageStatus == ApkSystemPackageStatus.SIGNATURE_UNAVAILABLE) {
             findings += "تعذر تأكيد مطابقة شهادة توقيع تطبيق النظام."
         }
-        if (report.isDebuggable) {
+        if (!verifiedSystem && report.isDebuggable) {
             score += 20
             findings += "علامة Debuggable مفعّلة."
         }
-        if (report.mayAllowCleartextTraffic) {
+        if (!verifiedSystem && report.mayAllowCleartextTraffic) {
             score += 12
             findings += "قد يسمح إعداد التطبيق باتصالات HTTP غير المشفرة."
         }
@@ -52,7 +52,7 @@ object ApkRiskEvaluator {
             score += points
             findings += "ظهرت مراجع برمجية حساسة تحتاج مراجعة السياق."
         }
-        if (report.targetSdk < 28) {
+        if (!verifiedSystem && report.targetSdk < 28) {
             score += 8
             findings += "مستوى Android المستهدف قديم نسبيًا."
         }
