@@ -34,6 +34,23 @@ class WebLinkAnalyzerTest {
     }
 
     @Test
+    fun deceptiveBrandSubdomainRaisesReviewScore() {
+        val result = WebLinkAnalyzer.analyze("https://paypal.login.example.com/verify")
+
+        assertEquals(WebLinkReviewLevel.REVIEW, result.level)
+        assertTrue(result.riskScore >= 35)
+        assertTrue(result.findings.any { it.contains("علامة معروفة") })
+    }
+
+    @Test
+    fun cleanHttpsUrlDoesNotReceiveAnArtificialSafetyScore() {
+        val result = WebLinkAnalyzer.analyze("https://example.com/help")
+
+        assertEquals(0, result.riskScore)
+        assertEquals(WebLinkReviewLevel.NO_CLEAR_INDICATORS, result.level)
+    }
+
+    @Test
     fun extractsUrlFromTextSharedByBrowser() {
         val result = WebLinkAnalyzer.analyze("شاهد هذا الرابط https://example.com/page الآن")
         assertEquals("example.com", result.host)
