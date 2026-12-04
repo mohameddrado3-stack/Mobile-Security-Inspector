@@ -50,7 +50,17 @@ jobs:
           done
 
           SOURCE_KEYSTORE="$RUNNER_TEMP/msi-release-source.keystore"
-          printf '%s' "$MSI_KEYSTORE_BASE64" | base64 --decode > "$SOURCE_KEYSTORE"
+          NORMALIZED_KEYSTORE_BASE64="$(printf '%s' "$MSI_KEYSTORE_BASE64" | tr -d '[:space:]')"
+          if [[ ! "$NORMALIZED_KEYSTORE_BASE64" =~ ^[A-Za-z0-9+/]*={0,2}$ ]]; then
+            echo "MSI_KEYSTORE_BASE64 contains non-Base64 characters. Re-copy the original keystore as plain Base64." >&2
+            exit 1
+          fi
+          if [ -z "$NORMALIZED_KEYSTORE_BASE64" ] || [ $(( ${#NORMALIZED_KEYSTORE_BASE64} % 4 )) -ne 0 ]; then
+            echo "MSI_KEYSTORE_BASE64 is empty or truncated (invalid Base64 length)." >&2
+            exit 1
+          fi
+          printf '%s' "$NORMALIZED_KEYSTORE_BASE64" | base64 --decode > "$SOURCE_KEYSTORE"
+          unset NORMALIZED_KEYSTORE_BASE64
           test -s "$SOURCE_KEYSTORE"
           chmod 600 "$SOURCE_KEYSTORE"
 
