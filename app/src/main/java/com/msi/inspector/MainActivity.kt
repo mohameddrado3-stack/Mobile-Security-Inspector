@@ -11,6 +11,9 @@ import android.os.Process
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -29,6 +32,7 @@ import com.msi.inspector.design.theme.MsiTheme
 import com.msi.inspector.design.theme.MsiThemeMode
 import com.msi.inspector.security.applock.AppLockSettings
 import com.msi.inspector.ui.MsiApp
+import com.msi.inspector.ui.brand.MsiBrandIntro
 import com.msi.inspector.ui.onboarding.MsiPermissionSetupDialog
 import com.msi.inspector.ui.onboarding.MsiNotificationPermissionDialog
 import com.msi.inspector.ui.security.AppLockScreen
@@ -38,6 +42,7 @@ class MainActivity : FragmentActivity() {
     private lateinit var appLockSettings: AppLockSettings
     private lateinit var preferences: MsiPreferences
     private var appLocked by mutableStateOf(false)
+    private var introVisible by mutableStateOf(false)
     private var authenticated = false
     private var promptActive = false
     private var shortcutSequence = 0
@@ -149,6 +154,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        introVisible = savedInstanceState == null
         appLockSettings = AppLockSettings(this)
         preferences = MsiPreferences(this)
         permissionSetupVisible =
@@ -163,6 +169,7 @@ class MainActivity : FragmentActivity() {
         window.navigationBarColor = android.graphics.Color.rgb(7, 11, 22)
         setContent {
             MsiTheme(mode = themeMode, useDynamicColor = useDynamicColor) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 if (appLocked) {
                     AppLockScreen(onUnlock = ::authenticate)
                 } else {
@@ -236,6 +243,10 @@ class MainActivity : FragmentActivity() {
                         onOpenSettings = ::openNotificationAppSettings,
                         onDismiss = ::dismissNotificationSettingsPrompt
                     )
+                }
+                if (introVisible) {
+                    MsiBrandIntro(onFinished = { introVisible = false })
+                }
                 }
             }
         }
