@@ -1,12 +1,18 @@
 package com.msi.inspector.ui.web
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.net.http.SslError
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,11 +38,21 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.NotFoundException
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.SafeBrowsingResponseCompat
@@ -68,6 +84,27 @@ fun WebProtectionScreen(
     var pageRiskScore by remember { mutableIntStateOf(0) }
     var pageFindings by remember { mutableStateOf<List<String>>(emptyList()) }
     var webViewGeneration by remember { mutableIntStateOf(0) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val latestWebView by rememberUpdatedState(webView)
+
+    val qrPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                pageStatus = "جارٍ قراءة رمز QR..."
+                val extracted = runCatching { readQrCode(context, uri) }.getOrNull()
+                if (extracted.isNullOrBlank()) {
+                    pageStatus = "لم يتم العثور على رمز QR صالح في الصورة."
+                } else {
+                    onAddressChanged(extracted.trim())
+                    analysis = null
+                    pageThreat = false
+                    pageRiskScore = 0
+                    pageFindings = emptyList()
+                    pageStatus = "تم استخراج المحتوى؛ حلّله قبل فتحه."
+                }
+            }
+        }
+    }
 
     val safeBrowsingSupported = remember {
         WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE) &&
@@ -86,7 +123,7 @@ fun WebProtectionScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            webView?.let { view ->
+            latestWebView?.let { view ->
                 runCatching {
                     view.stopLoading()
                     view.webViewClient = android.webkit.WebViewClient()
@@ -200,6 +237,36 @@ fun WebProtectionScreen(
                         enabled = address.isNotBlank() && safeBrowsingReady
                     ) {
                         Text("فتح محمي")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val copied = runCatching {
+                                clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                                    ?.getItemAt(0)?.coerceToText(context)?.toString()
+                            }.getOrNull()
+                            if (copied.isNullOrBlank()) {
+                                pageStatus = "الحافظة لا تحتوي على نص."
+                            } else {
+                                onAddressChanged(copied.trim())
+                                analysis = null
+                                pageThreat = false
+                                pageRiskScore = 0
+                                pageFindings = emptyList()
+                                pageStatus = "تم لصق النص؛ حلّله قبل الفتح."
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("لصق من الحافظة")
+                    }
+                    OutlinedButton(
+                        onClick = { qrPicker.launch("image/*") },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("فحص QR من صورة")
                     }
                 }
                 currentAnalysis?.let { report ->
@@ -418,3 +485,40 @@ private fun threatLabel(threatType: Int): String = when (threatType) {
     android.webkit.WebViewClient.SAFE_BROWSING_THREAT_BILLING -> "تهديد متعلق بالفوترة"
     else -> "تهديد معروف"
 }
+
+
+private suspend fun readQrCode(context: Context, uri: Uri): String? =
+    withContext(Dispatchers.IO) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        } ?: return@withContext null
+
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+
+        var sampleSize = 1
+        val largestSide = maxOf(bounds.outWidth, bounds.outHeight)
+        while (largestSide / sampleSize > 1800) sampleSize *= 2
+
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val bitmap = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: return@withContext null
+
+        try {
+            val width = bitmap.width
+            val height = bitmap.height
+            val pixels = IntArray(width * height)
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+            val source = RGBLuminanceSource(width, height, pixels)
+            val hints = mapOf(DecodeHintType.TRY_HARDER to true)
+            MultiFormatReader().apply { setHints(hints) }
+                .decode(BinaryBitmap(HybridBinarizer(source))).text
+        } catch (_: NotFoundException) {
+            null
+        } catch (_: Exception) {
+            null
+        } finally {
+            bitmap.recycle()
+        }
+    }
