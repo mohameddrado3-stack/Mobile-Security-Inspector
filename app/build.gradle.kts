@@ -55,7 +55,7 @@ android {
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(requireNotNull(releaseSigningEnvironment["MSI_KEYSTORE_PATH"]))
-                storeType = "PKCS12"
+                storeType = "JKS"
                 storePassword = requireNotNull(releaseSigningEnvironment["MSI_KEYSTORE_PASSWORD"])
                 keyAlias = requireNotNull(releaseSigningEnvironment["MSI_KEY_ALIAS"])
                 keyPassword = requireNotNull(releaseSigningEnvironment["MSI_KEY_PASSWORD"])
