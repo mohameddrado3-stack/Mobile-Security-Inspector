@@ -2,6 +2,13 @@ package com.msi.inspector.domain.model
 
 import java.io.File
 
+enum class ApkSystemPackageStatus {
+    NOT_INSTALLED_SYSTEM,
+    VERIFIED_SIGNATURE,
+    SIGNATURE_MISMATCH,
+    SIGNATURE_UNAVAILABLE
+}
+
 data class ApkInspectionResult(
     val cachedFile: File,
     val fileName: String,
@@ -24,5 +31,6 @@ data class ApkInspectionResult(
     val exportedComponentCount: Int,
     val unprotectedExportedComponents: List<String>,
     val codeIndicators: List<String>,
-    val warnings: List<String>
+    val warnings: List<String>,
+    val systemPackageStatus: ApkSystemPackageStatus = ApkSystemPackageStatus.NOT_INSTALLED_SYSTEM
 )
