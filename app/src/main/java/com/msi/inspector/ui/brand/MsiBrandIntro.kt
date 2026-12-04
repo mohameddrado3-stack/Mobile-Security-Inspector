@@ -83,10 +83,10 @@ fun MsiBrandIntro(onFinished: () -> Unit) {
 
     val brandBrush = Brush.linearGradient(
         colors = listOf(
-            Color(0xFF70E7D1),
+            Color(0xFF00E5FF),
             Color.White,
-            Color(0xFF83BFFF),
-            Color(0xFF70E7D1)
+            Color(0xFF3B82F6),
+            Color(0xFF00E5FF)
         ),
         start = Offset(x = -260f + shimmer * 520f, y = 0f),
         end = Offset(x = 160f + shimmer * 520f, y = 80f)
@@ -97,7 +97,7 @@ fun MsiBrandIntro(onFinished: () -> Unit) {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF050A13), Color(0xFF0B1A2A), Color(0xFF07111E))
+                    listOf(Color(0xFF0A0E17), Color(0xFF131A2A), Color(0xFF0A0E17))
                 )
             )
             .clickable(
@@ -132,7 +132,7 @@ fun MsiBrandIntro(onFinished: () -> Unit) {
                 )
             }
             Image(
-                painter = painterResource(R.drawable.msi_brand_icon),
+                painter = painterResource(R.drawable.ic_launcher_foreground),
                 contentDescription = "Mobile Security Inspector",
                 modifier = Modifier
                     .size(112.dp)

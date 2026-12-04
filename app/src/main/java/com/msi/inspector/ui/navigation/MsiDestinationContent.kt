@@ -76,7 +76,8 @@ fun MsiDestinationContent(
             onScan = viewModel::startScan,
             onNavigate = viewModel::navigate,
             onShareReport = onShareReportRequest,
-            onOpenFilter = viewModel::updateFilter
+            onOpenFilter = viewModel::updateFilter,
+            activeMonitoringEnabled = activeMonitoringEnabled
         )
         MsiDestination.APPLICATIONS -> {
             val packageScope = state.packageScope

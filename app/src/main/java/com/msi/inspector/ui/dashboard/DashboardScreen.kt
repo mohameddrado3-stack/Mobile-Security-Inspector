@@ -5,6 +5,33 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+import com.msi.inspector.design.theme.MsiColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +109,8 @@ fun DashboardScreen(
     onScan: () -> Unit,
     onNavigate: (MsiDestination) -> Unit,
     onShareReport: () -> Unit,
-    onOpenFilter: (AppFilter) -> Unit = {}
+    onOpenFilter: (AppFilter) -> Unit = {},
+    activeMonitoringEnabled: Boolean = false
 ) {
     var showIndicatorInfo by remember { mutableStateOf(false) }
     val semantic = msiSemanticColors()
@@ -144,168 +172,137 @@ fun DashboardScreen(
     ) {
         MsiBrandHeader()
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(HeroShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            indicatorAccent.copy(alpha = heroGlow),
-                            MaterialTheme.colorScheme.surface
-                        )
-                    )
-                )
-                .border(1.dp, indicatorAccent.copy(alpha = heroGlow + 0.08f), HeroShape)
-                .padding(20.dp),
+            modifier = Modifier.fillMaxWidth().clip(HeroShape)
+                .background(Brush.verticalGradient(listOf(
+                    MsiColors.Cyan.copy(alpha = 0.12f),
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                )))
+                .border(1.dp, MsiColors.Outline, HeroShape).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                MsiIconBadge(
-                    iconRes = indicatorIcon,
-                    tint = indicatorAccent,
-                    size = 56.dp,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = heroPulse
-                        scaleY = heroPulse
-                    }
-                )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        "مؤشر الانتباه",
+                    Text("مركز مراقبة MSI", style = MaterialTheme.typography.titleLarge)
+                    Text("مؤشرات محلية للجهاز والتطبيقات",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Text(
-                        indicatorTitle,
-                        color = indicatorAccent,
-                        style = MaterialTheme.typography.headlineSmall
-                    )
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                AnimatedContent(targetState = activeMonitoringEnabled,
+                    transitionSpec = { fadeIn(animationSpec = spring(stiffness = 420f)) togetherWith fadeOut(animationSpec = spring(stiffness = 420f)) },
+                    label = "monitoring-state") { active ->
+                    MsiStatusChip(if (active) "المراقبة نشطة" else "المراقبة متوقفة",
+                        if (active) semantic.calm else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text(
-                indicatorDescription,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium
-            )
-            if (state.isScanning) {
-                val progress = if (state.scanTotal > 0) {
-                    state.scanProgress.toFloat() / state.scanTotal.toFloat()
-                } else {
-                    0f
-                }
-                if (state.scanTotal > 0) {
-                    LinearProgressIndicator(
-                        progress = progress.coerceIn(0f, 1f),
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                val actualProgress = if (state.isScanning && state.scanTotal > 0) {
+                    (state.scanProgress.toFloat() / state.scanTotal.toFloat()).coerceIn(0f, 1f)
+                } else null
+                SecurityGauge(progress = actualProgress, monitoringActive = activeMonitoringEnabled)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("مؤشر الانتباه", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge)
+                    Text(indicatorTitle, color = indicatorAccent,
+                        style = MaterialTheme.typography.headlineSmall)
+                    Text(indicatorDescription, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "تم فحص ${state.scanProgress.coerceAtMost(state.scanTotal)} من ${state.scanTotal} تطبيقًا",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                } else {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    Text(
-                        "جارٍ تجهيز قائمة التطبيقات للفحص",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val statusColor = if (state.error != null) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
-                Icon(
-                    painter = painterResource(
                         when {
-                            state.isScanning -> R.drawable.ic_msi_refresh
-                            state.error != null -> R.drawable.ic_msi_warning
-                            state.applications.isNotEmpty() || state.hasLoadedScanSnapshot -> R.drawable.ic_msi_check
-                            else -> R.drawable.ic_msi_info
-                        }
-                    ),
-                    contentDescription = null,
-                    tint = statusColor,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    when {
-                        state.isScanning -> "الفحص جارٍ"
-                        state.error != null -> "تعذر إكمال آخر فحص"
-                        state.applications.isNotEmpty() -> "اكتمل آخر فحص"
-                        state.hasLoadedScanSnapshot -> "اكتمل الفحص؛ لم تظهر تطبيقات قابلة للعرض."
-                        state.lastScanAt != null -> "يوجد سجل سابق؛ أعد الفحص لتحميل تفاصيل التطبيقات."
-                        else -> "لم يتم إجراء فحص بعد"
-                    },
-                    color = statusColor,
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f)
-                )
+                            state.isScanning && actualProgress != null ->
+                                "تقدّم الفحص ${state.scanProgress.coerceAtMost(state.scanTotal)} / ${state.scanTotal}"
+                            state.isScanning -> "جارٍ تجهيز بيانات الفحص"
+                            state.lastScanAt != null -> "آخر فحص: ${formatLocalDate(state.lastScanAt)}"
+                            else -> "لم يبدأ فحص بعد"
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
             }
-            if (state.error != null) {
-                Text(
-                    state.error,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
+            if (state.isScanning) {
+                val progress = if (state.scanTotal > 0)
+                    state.scanProgress.toFloat() / state.scanTotal.toFloat() else 0f
+                LinearProgressIndicator(progress = progress.coerceIn(0f, 1f),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)),
+                    color = MsiColors.Cyan, trackColor = MaterialTheme.colorScheme.surfaceVariant)
             }
+            val haptic = LocalHapticFeedback.current
             Button(
-                onClick = onScan,
+                onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onScan() },
                 enabled = !state.isScanning,
-                shape = ButtonShape,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.fillMaxWidth().height(54.dp)
+                    .background(
+                        Brush.horizontalGradient(listOf(MsiColors.Cyan, Color(0xFF3B82F6))),
+                        RoundedCornerShape(50)
+                    ),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = Color.Transparent,
+                    contentColor = MsiColors.ButtonText,
+                    disabledContainerColor = Color.Transparent,
+                    disabledContentColor = MsiColors.ButtonText.copy(alpha = 0.75f)
                 )
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_msi_refresh),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(8.dp))
+                Icon(painter = painterResource(R.drawable.ic_msi_refresh),
+                    contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(9.dp))
                 Text(
                     when {
                         state.isScanning -> "جارٍ الفحص"
-                        state.applications.isEmpty() && state.lastScanAt != null && !state.hasLoadedScanSnapshot -> "تحميل قائمة التطبيقات الحالية"
+                        state.applications.isEmpty() && state.lastScanAt != null && !state.hasLoadedScanSnapshot ->
+                            "تحميل قائمة التطبيقات الحالية"
                         state.lastScanAt == null -> "ابدأ الفحص"
                         else -> "إعادة الفحص"
                     },
-                    style = MaterialTheme.typography.titleSmall
-                )
+                    style = MaterialTheme.typography.titleSmall)
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                TextButton(onClick = { showIndicatorInfo = true }) {
-                    Text("كيف حُسب المؤشر؟")
-                }
-                state.lastScanAt?.let {
-                    Text(
-                        "آخر فحص: ${formatLocalDate(it)}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { showIndicatorInfo = true }) { Text("كيف حُسب المؤشر؟") }
+                if (state.error != null) Text(state.error, color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall)
             }
+        }
+
+        val deviceEvidence = state.deviceSecurity
+        val adbValue = deviceEvidence?.let { displayDeviceEvidence(it.adbEnabled) } ?: "لم يُفحص"
+        val developerValue = deviceEvidence?.let { displayDeviceEvidence(it.developerOptionsEnabled) } ?: "لم يُفحص"
+        val networkValue = when (state.vpnActive) { true -> "نشط"; false -> "غير نشط"; null -> "غير معروف" }
+        val adbAccent = if (
+            deviceEvidence != null &&
+            deviceEvidence.adbEnabled.availability == EvidenceAvailability.AVAILABLE &&
+            deviceEvidence.adbEnabled.value == "disabled"
+        ) semantic.calm else semantic.review
+        val developerAccent = if (
+            deviceEvidence != null &&
+            deviceEvidence.developerOptionsEnabled.availability == EvidenceAvailability.AVAILABLE &&
+            deviceEvidence.developerOptionsEnabled.value == "disabled"
+        ) semantic.calm else semantic.review
+        val beamTransition = if (state.isScanning) rememberInfiniteTransition(label = "dashboard-scan-beam") else null
+        val beamPosition by if (beamTransition != null) {
+            beamTransition.animateFloat(-0.35f, 1.35f,
+                infiniteRepeatable(tween(1600), RepeatMode.Restart), label = "scan-beam-position")
+        } else remember { mutableStateOf(0f) }
+
+        MsiSectionHeading("مؤشرات الجهاز", "حالة مختصرة من آخر قراءة متاحة.")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecurityStatusTile("حالة ADB", adbValue, "تصحيح USB", R.drawable.ic_msi_tools,
+                adbAccent, state.isScanning, beamPosition, Modifier.weight(1f))
+            SecurityStatusTile("خيارات المطوّر", developerValue, "إعدادات المطوّر",
+                R.drawable.ic_msi_search, developerAccent, state.isScanning, beamPosition,
+                Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecurityStatusTile("الشبكة / VPN", networkValue, "وقت آخر فحص",
+                R.drawable.ic_msi_network,
+                when (state.vpnActive) { true -> semantic.info; false -> semantic.calm; null -> semantic.review },
+                state.isScanning, beamPosition, Modifier.weight(1f))
+            SecurityStatusTile("أحداث التطبيقات", state.timelineEvents.size.toString(),
+                "أحداث في السجل المحلي", R.drawable.ic_msi_timeline, semantic.info,
+                state.isScanning, beamPosition, Modifier.weight(1f),
+                onClick = { onNavigate(MsiDestination.TIMELINE) })
         }
 
         BatteryUsageCard(
@@ -556,6 +553,103 @@ fun DashboardScreen(
         )
     }
 }
+
+@Composable
+private fun SecurityGauge(progress: Float?, monitoringActive: Boolean) {
+    val pulseTransition = if (monitoringActive) {
+        rememberInfiniteTransition(label = "monitoring-gauge-pulse")
+    } else null
+    val scale by if (pulseTransition != null) {
+        pulseTransition.animateFloat(
+            initialValue = 0.97f,
+            targetValue = 1.035f,
+            animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse),
+            label = "monitoring-gauge-scale"
+        )
+    } else remember { mutableStateOf(1f) }
+    Box(Modifier.size(142.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+        contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            if (monitoringActive) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(MsiColors.Cyan.copy(alpha = 0.18f), Color.Transparent)
+                    ),
+                    radius = size.minDimension * 0.29f
+                )
+            }
+            val stroke = 9.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+            drawArc(MsiColors.GaugeTrack, -90f, 360f, false, Offset(inset, inset), arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round))
+            if (progress != null) drawArc(MsiColors.Cyan, -90f, 360f * progress, false,
+                Offset(inset, inset), arcSize, style = Stroke(width = stroke, cap = StrokeCap.Round))
+            else if (monitoringActive) drawArc(MsiColors.Cyan.copy(alpha = 0.9f), -90f, 72f,
+                false, Offset(inset, inset), arcSize, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(painter = painterResource(R.drawable.ic_msi_shield), contentDescription = "شعار MSI",
+                tint = MsiColors.Cyan, modifier = Modifier.size(35.dp))
+            Text(if (progress != null) "${(progress * 100f).roundToInt()}%" else "MSI",
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))
+            if (progress != null) Text("تقدم الفحص",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun SecurityStatusTile(
+    title: String, value: String, detail: String, iconRes: Int, accent: Color,
+    isScanning: Boolean, beamPosition: Float, modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
+    val shape = RoundedCornerShape(20.dp)
+    val action = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+    Card(
+        modifier = modifier
+            .shadow(
+                elevation = if (accent == MsiColors.Critical || accent == MsiColors.Warning) 9.dp else 0.dp,
+                shape = shape,
+                ambientColor = accent.copy(alpha = 0.18f),
+                spotColor = accent.copy(alpha = 0.18f)
+            )
+            .heightIn(min = 126.dp).then(action)
+            .drawWithContent {
+                drawContent()
+                if (isScanning) {
+                    val x = size.width * beamPosition
+                    drawRect(brush = Brush.linearGradient(
+                        colors = listOf(Color.Transparent, MsiColors.Cyan.copy(alpha = 0.13f), Color.Transparent),
+                        start = Offset(x - size.width * 0.22f, 0f),
+                        end = Offset(x + size.width * 0.22f, size.height)
+                    ))
+                }
+            }
+            .semantics { contentDescription = "$title: $value. $detail" },
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
+        border = BorderStroke(1.dp, if (accent == MsiColors.Critical || accent == MsiColors.Warning)
+            accent.copy(alpha = 0.58f) else MsiColors.Outline),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                MsiIconBadge(iconRes = iconRes, tint = accent, size = 36.dp)
+                MsiStatusChip(text = value, color = accent)
+            }
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
 @Composable
 private fun DeltaLine(label: String, delta: Int, neutral: Boolean = false) {
     val semantic = msiSemanticColors()

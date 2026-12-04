@@ -31,19 +31,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.msi.inspector.R
 
-object MsiColors {
-    val Background = Color(0xFF080D18)
-    val Surface = Color(0xFF10243A)
-    val SurfaceElevated = Color(0xFF18283B)
-    val Accent = Color(0xFF70E7D1)
-    val Calm = Accent
-    val Review = Color(0xFFFF9B45)
-    val Attention = Color(0xFFFF604D)
-    val TextPrimary = Color(0xFFF1F5FA)
-    val TextSecondary = Color(0xFF9AA9BA)
-    val Outline = Color(0xFF243750)
-    val Info = Color(0xFF85B8FF)
-}
 @Immutable
 data class MsiSemanticColors(
     val calm: Color,
@@ -53,9 +40,9 @@ data class MsiSemanticColors(
 )
 
 private val msiDarkSemantic = MsiSemanticColors(
-    calm = MsiColors.Accent,
-    review = MsiColors.Review,
-    attention = MsiColors.Attention,
+    calm = MsiColors.Safe,
+    review = MsiColors.Warning,
+    attention = MsiColors.Critical,
     info = MsiColors.Info
 )
 
@@ -85,7 +72,8 @@ private fun msiStyle(
     fontFamily = MsiFontFamily,
     fontWeight = weight,
     fontSize = size.sp,
-    lineHeight = lineHeightEm.em
+    lineHeight = lineHeightEm.em,
+    fontFeatureSettings = "tnum"
 )
 
 private val msiTypography = Typography(
@@ -119,24 +107,24 @@ enum class MsiThemeMode {
 }
 
 private val msiDarkScheme = darkColorScheme(
-    primary = MsiColors.Accent,
-    onPrimary = Color(0xFF080D18),
-    secondary = Color(0xFF9CC8FF),
+    primary = MsiColors.Cyan,
+    onPrimary = MsiColors.ButtonText,
+    secondary = Color(0xFF60A5FA),
     onSecondary = Color(0xFF071426),
     tertiary = MsiColors.Review,
     background = MsiColors.Background,
     onBackground = MsiColors.TextPrimary,
     surface = MsiColors.Surface,
     onSurface = MsiColors.TextPrimary,
-    surfaceVariant = Color(0xFF1B3149),
+    surfaceVariant = Color(0xFF1A2638),
     onSurfaceVariant = MsiColors.TextSecondary,
-    outline = Color(0xFF5E7186),
+    outline = Color(0xFF64748B),
     outlineVariant = MsiColors.Outline,
     surfaceContainerLowest = MsiColors.Background,
     surfaceContainerLow = MsiColors.Surface,
     surfaceContainer = MsiColors.Surface,
     surfaceContainerHigh = MsiColors.SurfaceElevated,
-    surfaceContainerHighest = Color(0xFF1F3249),
+    surfaceContainerHighest = Color(0xFF1B293D),
     error = MsiColors.Attention
 )
 

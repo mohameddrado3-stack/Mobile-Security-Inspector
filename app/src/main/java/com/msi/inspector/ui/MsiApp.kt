@@ -145,28 +145,32 @@ fun MsiApp(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                CenterAlignedTopAppBar(
-                    title = {
-                        Text(
-                            state.destination.title,
-                            style = MaterialTheme.typography.titleMedium
+                if (state.destination != MsiDestination.WEB_PROTECTION) {
+                    CenterAlignedTopAppBar(
+                        title = {
+                            Text(
+                                state.destination.title,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        },
+                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            scrolledContainerColor = MaterialTheme.colorScheme.background,
+                            titleContentColor = MaterialTheme.colorScheme.onBackground
                         )
-                    },
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground
                     )
-                )
+                }
             },
             bottomBar = {
-                if (!expandedWidth) MsiBottomNavigation(state.destination, viewModel::navigate)
+                if (!expandedWidth && state.destination != MsiDestination.WEB_PROTECTION) {
+                    MsiBottomNavigation(state.destination, viewModel::navigate)
+                }
             }
         ) { padding ->
             androidx.compose.foundation.layout.Row(
                 modifier = Modifier.fillMaxSize().padding(padding)
             ) {
-                if (expandedWidth) MsiNavigationRail(state.destination, viewModel::navigate)
+                if (expandedWidth && state.destination != MsiDestination.WEB_PROTECTION) MsiNavigationRail(state.destination, viewModel::navigate)
                 MsiDestinationContent(
                     destination = state.destination,
                     state = state,

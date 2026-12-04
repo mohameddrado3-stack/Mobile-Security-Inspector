@@ -12,6 +12,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -250,15 +251,39 @@ fun WebProtectionScreen(
         else -> MaterialTheme.colorScheme.primary
     }
 
+    BackHandler(enabled = browserVisible) {
+        if (webView?.canGoBack() == true) webView?.goBack() else closeBrowser()
+    }
+
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(
-            modifier = if (browserVisible) {
-                Modifier.weight(0.43f).fillMaxWidth().verticalScroll(rememberScrollState())
-            } else {
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            },
+            modifier = if (browserVisible) Modifier.fillMaxWidth()
+            else Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (browserVisible) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(onClick = ::closeBrowser) {
+                        Text("×", style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.error)
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(Uri.parse(loadedUrl).host ?: "المتصفح المحمي",
+                            style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                        Text("اتصال HTTPS محمي", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedButton(onClick = { if (webView?.canGoBack() == true) webView?.goBack() },
+                        enabled = webView?.canGoBack() == true) { Text("رجوع") }
+                    OutlinedButton(onClick = { webView?.reload() },
+                        enabled = webView != null && !pageLoading) { Text("تحديث") }
+                }
+                if (pageLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
             MsiSectionHeading("حماية الويب")
             MsiCard {
                 OutlinedTextField(
@@ -403,43 +428,20 @@ fun WebProtectionScreen(
                     }
                 }
             }
-            if (browserVisible) {
-                MsiCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { if (webView?.canGoBack() == true) webView?.goBack() },
-                            enabled = webView?.canGoBack() == true
-                        ) { Text("رجوع") }
-                        OutlinedButton(
-                            onClick = { webView?.reload() },
-                            enabled = webView != null && !pageLoading
-                        ) { Text("تحديث") }
-                        OutlinedButton(
-                            onClick = { webView?.stopLoading(); pageLoading = false },
-                            enabled = webView != null && pageLoading
-                        ) { Text("إيقاف") }
-                        OutlinedButton(onClick = ::closeBrowser) { Text("إغلاق") }
-                    }
-                    if (pageLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    Text(pageStatus, style = MaterialTheme.typography.bodySmall)
-                    MsiStatusChip(verdictText, verdictColor)
-                }
+            }
             }
         }
 
         if (browserVisible) {
-            MsiCard(modifier = Modifier.weight(0.57f).fillMaxWidth()) {
+            MsiCard(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(Color.White)
                 ) {
-                    val backgroundColor = MaterialTheme.colorScheme.surfaceVariant.toArgb()
+                    val backgroundColor = android.graphics.Color.WHITE
                     key(webViewGeneration) {
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
@@ -568,6 +570,19 @@ fun WebProtectionScreen(
                                 }
                             }
                         )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Text(pageStatus, modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                    if (pageLoading) {
+                        OutlinedButton(onClick = { webView?.stopLoading(); pageLoading = false }) {
+                            Text("إيقاف")
+                        }
                     }
                 }
                 pageFindings.forEach { finding ->

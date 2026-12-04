@@ -20,12 +20,16 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import androidx.core.app.NotificationManagerCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.msi.inspector.background.MsiMonitoringController
 import com.msi.inspector.background.MsiMonitoringService
+import com.msi.inspector.widget.MsiWidgetStateUpdater
 import com.msi.inspector.background.PeriodicScanScheduler
 import com.msi.inspector.data.preferences.MsiPreferences
 import com.msi.inspector.design.theme.MsiTheme
@@ -165,8 +169,8 @@ class MainActivity : FragmentActivity() {
         loadPeriodicScanPreference()
         acceptShortcutIntent(intent)
         acceptSharedText(intent)
-        window.statusBarColor = android.graphics.Color.rgb(8, 13, 24)
-        window.navigationBarColor = android.graphics.Color.rgb(7, 11, 22)
+        window.statusBarColor = android.graphics.Color.rgb(10, 14, 23)
+        window.navigationBarColor = android.graphics.Color.rgb(10, 14, 23)
         setContent {
             MsiTheme(mode = themeMode, useDynamicColor = useDynamicColor) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -438,6 +442,7 @@ class MainActivity : FragmentActivity() {
             val started = MsiMonitoringController.isEnabled(this) &&
                 MsiMonitoringService.isRunning()
             activeMonitoringEnabled = started
+            updateWidgetMonitoringState(started)
             if (!started && MsiMonitoringController.isStartRequested(this)) {
                 MsiMonitoringController.markStartFailed(this)
                 Toast.makeText(
@@ -449,6 +454,13 @@ class MainActivity : FragmentActivity() {
         }, MONITOR_START_TIMEOUT_MILLIS)
     }
 
+    private fun updateWidgetMonitoringState(enabled: Boolean) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                MsiWidgetStateUpdater.updateMonitoringState(this@MainActivity, enabled)
+            }
+        }
+    }
     private fun configureActiveMonitoring(enabled: Boolean) {
         if (!enabled) {
             pendingMonitoringEnable = false
@@ -472,6 +484,7 @@ class MainActivity : FragmentActivity() {
         if (!enabled) {
             activeMonitoringEnabled = false
             MsiMonitoringController.disable(this)
+            updateWidgetMonitoringState(false)
             return
         }
 
