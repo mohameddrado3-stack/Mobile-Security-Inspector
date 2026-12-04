@@ -81,9 +81,9 @@ def expected_outputs() -> dict[Path, str]:
     body, lens = paths["shield"], paths["lens"]
     handle, point = paths["handle"], paths["scan-point"]
     inner = (
-        "M54 27 C45 31 38 34 32 36 L32 50 "
-        "C32 63 41 74 54 80 C67 74 76 63 76 50 L76 36 "
-        "C70 34 63 31 54 27 Z"
+        "M54 30 C46 34 40 37 35 40 L35 51 "
+        "C35 62 43 71 54 77 C65 71 73 62 73 51 L73 40 "
+        "C68 37 62 34 54 30 Z"
     )
     children = [as_android_path(node) for node in source_paths]
     return {
@@ -92,7 +92,7 @@ def expected_outputs() -> dict[Path, str]:
             [as_android_path(node) for node in source_paths], 1.18
         ),
         DRAWABLE / "ic_splash_icon.xml": vector_xml(
-            [as_android_path(node) for node in source_paths], 1.24
+            [as_android_path(node) for node in source_paths], 1.10
         ),
         DRAWABLE / "ic_launcher_monochrome.xml": monochrome_xml(
             body, inner, lens, handle, point

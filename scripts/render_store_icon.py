@@ -15,8 +15,7 @@ palette = []
 for color in ("#0A0E17", "#131A2A", "#00E5FF", "#F8FAFC"):
     palette.extend(int(color[index:index + 2], 16) for index in (1, 3, 5))
 palette_image.putpalette(palette + [0] * (768 - len(palette)))
-image.quantize(palette=palette_image, dither=Image.Dither.NONE).save(
-    OUTPUT, format="PNG", optimize=True
-)
+rgba = image.quantize(palette=palette_image, dither=Image.Dither.NONE).convert("RGBA")
+rgba.save(OUTPUT, format="PNG", optimize=True)
 TMP.unlink()
-print(f"Rendered {OUTPUT.relative_to(ROOT)}")
+print(f"Rendered {OUTPUT.relative_to(ROOT)} as 512x512 RGBA PNG")

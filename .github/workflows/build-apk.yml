@@ -180,6 +180,11 @@ jobs:
           echo "Debug manifest verified: debuggable=$DEBUG_FLAG."
           stat -c 'Debug APK bytes: %s' "$DEBUG_APK"
           stat -c 'Release APK bytes: %s' "$APK"
+      - name: Verify icon resources in Debug and Release APKs
+        run: |
+          python3 scripts/verify_icons.py \\
+            --apk app/build/outputs/apk/debug/app-debug.apk \\
+            --apk app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Generate and verify checksums
         run: |
           cd app/build/outputs/apk
