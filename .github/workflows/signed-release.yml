@@ -55,10 +55,20 @@ jobs:
             echo "MSI_KEYSTORE_BASE64 contains non-Base64 characters. Re-copy the original keystore as plain Base64." >&2
             exit 1
           fi
-          if [ -z "$NORMALIZED_KEYSTORE_BASE64" ] || [ $(( ${#NORMALIZED_KEYSTORE_BASE64} % 4 )) -ne 0 ]; then
-            echo "MSI_KEYSTORE_BASE64 is empty or truncated (invalid Base64 length)." >&2
+          if [ -z "$NORMALIZED_KEYSTORE_BASE64" ]; then
+            echo "MSI_KEYSTORE_BASE64 is empty." >&2
             exit 1
           fi
+          BASE64_REMAINDER=$(( ${#NORMALIZED_KEYSTORE_BASE64} % 4 ))
+          case "$BASE64_REMAINDER" in
+            0) ;;
+            2) NORMALIZED_KEYSTORE_BASE64+="==" ;;
+            3) NORMALIZED_KEYSTORE_BASE64+="=" ;;
+            *)
+              echo "MSI_KEYSTORE_BASE64 has an impossible Base64 length; the value is truncated or corrupted." >&2
+              exit 1
+              ;;
+          esac
           printf '%s' "$NORMALIZED_KEYSTORE_BASE64" | base64 --decode > "$SOURCE_KEYSTORE"
           unset NORMALIZED_KEYSTORE_BASE64
           test -s "$SOURCE_KEYSTORE"
