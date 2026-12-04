@@ -1,6 +1,9 @@
 package com.msi.inspector.ui.scanner
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +29,10 @@ import androidx.core.content.FileProvider
 import com.msi.inspector.data.apk.AndroidApkInspector
 import com.msi.inspector.design.components.MsiCard
 import com.msi.inspector.design.components.MsiSectionHeading
+import com.msi.inspector.design.components.MsiStatusChip
+import com.msi.inspector.domain.analyzer.ApkRiskBand
+import com.msi.inspector.domain.analyzer.ApkRiskEvaluator
+import com.msi.inspector.domain.model.ApkSystemPackageStatus
 import com.msi.inspector.domain.model.ApkInspectionResult
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -86,8 +93,31 @@ fun ApkScannerScreen() {
         }
 
         result?.let { report ->
+            val assessment = remember(report) { ApkRiskEvaluator.evaluate(report) }
+            val assessmentColor = when (assessment.band) {
+                ApkRiskBand.LOW_INDICATORS -> MaterialTheme.colorScheme.primary
+                ApkRiskBand.REVIEW -> MaterialTheme.colorScheme.tertiary
+                ApkRiskBand.HIGH_INDICATORS,
+                ApkRiskBand.INTEGRITY_UNVERIFIED -> MaterialTheme.colorScheme.error
+            }
+            val verifiedSystem = report.systemPackageStatus ==
+                ApkSystemPackageStatus.VERIFIED_SIGNATURE
+
             MsiCard {
                 Text("نتيجة الفحص", style = MaterialTheme.typography.titleMedium)
+                MsiStatusChip(assessment.label, assessmentColor)
+                Text(
+                    if (assessment.band == ApkRiskBand.INTEGRITY_UNVERIFIED) "—" else "${assessment.score}/100",
+                    color = assessmentColor,
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                if (verifiedSystem) {
+                    MsiStatusChip("تطبيق نظام • التوقيع مطابق", MaterialTheme.colorScheme.primary)
+                } else if (report.systemPackageStatus == ApkSystemPackageStatus.SIGNATURE_MISMATCH) {
+                    MsiStatusChip("توقيع مختلف عن تطبيق النظام المثبت", MaterialTheme.colorScheme.tertiary)
+                } else if (report.systemPackageStatus == ApkSystemPackageStatus.SIGNATURE_UNAVAILABLE) {
+                    MsiStatusChip("تعذر التحقق من هوية تطبيق النظام", MaterialTheme.colorScheme.tertiary)
+                }
                 Text(report.appName, style = MaterialTheme.typography.headlineSmall)
                 DetailRow("اسم الحزمة", report.packageName)
                 DetailRow("الإصدار", report.versionName)
@@ -112,10 +142,81 @@ fun ApkScannerScreen() {
                 )
                 DetailRow("المكونات المصدّرة", report.exportedComponentCount.toString())
                 DetailRow("المكونات دون حماية", report.unprotectedExportedComponents.size.toString())
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("SHA-256", report.fileSha256))
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("نسخ البصمة")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://www.virustotal.com/gui/file/${report.fileSha256}")
+                                    )
+                                )
+                            }.onFailure {
+                                error = "تعذر فتح فحص السمعة الخارجي."
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("بحث خارجي بالبصمة")
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        val shareText = buildString {
+                            appendLine("MSI • تقرير فحص APK")
+                            appendLine("التطبيق: ${report.appName}")
+                            appendLine("الحزمة: ${report.packageName}")
+                            appendLine("الإصدار: ${report.versionName}")
+                            appendLine("النتيجة: ${assessment.label} (${assessment.score}/100)")
+                            appendLine("SHA-256: ${report.fileSha256}")
+                            assessment.findings.forEach { appendLine("• $it") }
+                            appendLine("النتيجة مؤشرات ساكنة وليست ضمانًا للسلامة.")
+                        }
+                        runCatching {
+                            context.startActivity(
+                                Intent.createChooser(
+                                    Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, shareText)
+                                    },
+                                    "مشاركة تقرير MSI"
+                                )
+                            )
+                        }.onFailure { error = "تعذرت مشاركة التقرير." }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("مشاركة التقرير")
+                }
             }
 
             MsiCard {
-                Text("مؤشرات تستحق المراجعة", style = MaterialTheme.typography.titleMedium)
+                Text("أسباب التقييم", style = MaterialTheme.typography.titleMedium)
+                assessment.findings.forEach { finding ->
+                    Text(finding, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(
+                    "الصلاحيات الحساسة وحدها لا ترفع درجة الخطر. والنتيجة لا تثبت أن الملف آمن أو ضار.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            MsiCard {
+                Text("مؤشرات إضافية", style = MaterialTheme.typography.titleMedium)
                 report.warnings.forEach { warning ->
                     Text(
                         "• $warning",
