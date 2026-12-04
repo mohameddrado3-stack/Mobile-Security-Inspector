@@ -56,6 +56,7 @@ class MainActivity : FragmentActivity() {
     private var useDynamicColor by mutableStateOf(false)
     private var periodicScanEnabled by mutableStateOf(false)
     private var activeMonitoringEnabled by mutableStateOf(false)
+    private var monitoringRestoreCheckSequence = 0
     private var scanIntervalMinutes by mutableStateOf(PeriodicScanScheduler.DEFAULT_INTERVAL_MINUTES)
     private var permissionSetupVisible by mutableStateOf(false)
     private var permissionSetupStep by mutableStateOf(0)
@@ -407,6 +408,7 @@ class MainActivity : FragmentActivity() {
 
     private fun loadActiveMonitoringPreference() {
         if (!hasNotificationPermission()) {
+            monitoringRestoreCheckSequence += 1
             activeMonitoringEnabled = false
             MsiMonitoringController.disable(this)
             return
@@ -418,23 +420,47 @@ class MainActivity : FragmentActivity() {
             return
         }
 
-        if (MsiMonitoringController.isEnabled(this) && MsiMonitoringService.isRunning()) {
+        if (MsiMonitoringController.isEnabled(this)) {
             activeMonitoringEnabled = true
+            if (MsiMonitoringService.isRunning()) {
+                monitoringRestoreCheckSequence += 1
+                updateWidgetMonitoringState(true)
+            } else {
+                reconcileRestoredMonitoringAfterDelay()
+            }
             return
         }
 
-        if (MsiMonitoringController.isEnabled(this) && !MsiMonitoringService.isRunning()) {
+        monitoringRestoreCheckSequence += 1
+        activeMonitoringEnabled = false
+    }
+
+    private fun reconcileRestoredMonitoringAfterDelay() {
+        val sequence = ++monitoringRestoreCheckSequence
+        window.decorView.postDelayed({
+            if (sequence != monitoringRestoreCheckSequence || isFinishing || isDestroyed) {
+                return@postDelayed
+            }
+            if (!MsiMonitoringController.isEnabled(this) ||
+                MsiMonitoringController.isStartRequested(this)
+            ) {
+                return@postDelayed
+            }
+            if (MsiMonitoringService.isRunning()) {
+                activeMonitoringEnabled = true
+                updateWidgetMonitoringState(true)
+                return@postDelayed
+            }
+
             activeMonitoringEnabled = false
-            MsiMonitoringController.disable(this)
+            MsiMonitoringController.markStartFailed(this)
+            updateWidgetMonitoringState(false)
             Toast.makeText(
                 this,
-                "تم إيقاف المراقبة بعد توقف خدمتها بشكل غير متوقع. يمكنك تشغيلها يدويًا مرة أخرى من الأدوات.",
+                "لم يستعد Android خدمة المراقبة بعد إعادة تشغيلها. أوقف MSI الحالة القديمة؛ يمكنك تفعيل المراقبة مرة أخرى من الأدوات.",
                 Toast.LENGTH_LONG
             ).show()
-            return
-        }
-
-        activeMonitoringEnabled = false
+        }, MONITOR_RESTORE_GRACE_PERIOD_MILLIS)
     }
 
     private fun reconcileMonitoringStartAfterDelay() {
@@ -606,6 +632,7 @@ class MainActivity : FragmentActivity() {
     companion object {
         private const val MAX_SHARED_TEXT_LENGTH = 4096
         private const val MONITOR_START_TIMEOUT_MILLIS = 4_000L
+        private const val MONITOR_RESTORE_GRACE_PERIOD_MILLIS = 6_000L
         const val EXTRA_SHORTCUT = "com.msi.inspector.shortcut"
         const val ACTION_SHORTCUT_SCAN = "com.msi.inspector.action.SCAN"
         const val ACTION_SHORTCUT_PERMISSIONS = "com.msi.inspector.action.PERMISSIONS"

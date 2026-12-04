@@ -80,8 +80,12 @@ class MsiMonitoringService : Service() {
             running = true
             MsiMonitoringController.markStarted(applicationContext)
 
-            runCatching { registerPackageReceiver() }
-            runCatching { registerSettingsObservers() }
+            if (!packageReceiverRegistered) {
+                runCatching { registerPackageReceiver() }
+            }
+            if (!settingsObserverRegistered) {
+                runCatching { registerSettingsObservers() }
+            }
             MsiMonitoringController.queueEventScan(applicationContext)
             return START_STICKY
         } catch (exception: Exception) {

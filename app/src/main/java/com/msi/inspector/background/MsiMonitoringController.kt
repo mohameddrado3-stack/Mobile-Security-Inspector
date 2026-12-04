@@ -16,6 +16,8 @@ object MsiMonitoringController {
     private const val PREFERENCES_NAME = "msi_preferences"
     private const val KEY_ENABLED = "active_monitoring_enabled"
     private const val KEY_START_REQUESTED = "active_monitoring_start_requested"
+    private const val KEY_LAST_SCAN_COMPLETED_AT = "active_monitoring_last_scan_completed_at"
+    private const val KEY_LAST_SCAN_ERROR = "active_monitoring_last_scan_error"
     private const val PERIODIC_WORK_NAME = "msi_active_monitoring_periodic"
     private const val EVENT_WORK_NAME = "msi_active_monitoring_event_scan"
 
@@ -26,6 +28,32 @@ object MsiMonitoringController {
 
     fun isStartRequested(context: Context): Boolean =
         preferences(context).getBoolean(KEY_START_REQUESTED, false)
+
+    fun lastScanCompletedAt(context: Context): Long? =
+        preferences(context).getLong(KEY_LAST_SCAN_COMPLETED_AT, 0L).takeIf { it > 0L }
+
+    fun lastScanError(context: Context): String? =
+        preferences(context).getString(KEY_LAST_SCAN_ERROR, null)
+
+    fun recordScanSucceeded(
+        context: Context,
+        completedAtMillis: Long = System.currentTimeMillis()
+    ) {
+        preferences(context).edit()
+            .putLong(KEY_LAST_SCAN_COMPLETED_AT, completedAtMillis)
+            .remove(KEY_LAST_SCAN_ERROR)
+            .apply()
+    }
+
+    fun recordScanFailed(context: Context, failureType: String) {
+        val safeFailureType = failureType
+            .filter { it.isLetterOrDigit() || it == '_' }
+            .take(48)
+            .ifBlank { "UnknownFailure" }
+        preferences(context).edit()
+            .putString(KEY_LAST_SCAN_ERROR, safeFailureType)
+            .apply()
+    }
 
     fun markStartRequested(context: Context) {
         preferences(context).edit()

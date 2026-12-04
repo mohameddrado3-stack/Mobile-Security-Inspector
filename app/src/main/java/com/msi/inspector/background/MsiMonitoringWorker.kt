@@ -26,6 +26,7 @@ class MsiMonitoringWorker(
             if (!MsiMonitoringController.isEnabled(applicationContext)) return Result.success()
             val snapshot = scan.snapshot
             val events = scan.events
+            MsiMonitoringController.recordScanSucceeded(applicationContext)
             runCatching { MsiWidgetStateUpdater.update(applicationContext, snapshot) }
 
             val changeCount = TimelineNotificationPolicy.changeCount(events)
@@ -40,7 +41,11 @@ class MsiMonitoringWorker(
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (exception: Exception) {
+            MsiMonitoringController.recordScanFailed(
+                applicationContext,
+                exception.javaClass.simpleName
+            )
             MsiMonitoringService.refreshNotification(
                 applicationContext,
                 MsiNotificationStatus.REVIEW

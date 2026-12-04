@@ -1,7 +1,9 @@
 package com.msi.inspector.background
 
 import com.msi.inspector.background.MsiMonitoringController
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +27,20 @@ class MsiMonitoringControllerTest {
         MsiMonitoringController.markStartFailed(context)
         assertFalse(MsiMonitoringController.isStartRequested(context))
         assertFalse(MsiMonitoringController.isEnabled(context))
+    }
+
+    @Test
+    fun scanOutcomeIsStoredLocallyAndSuccessClearsPreviousFailure() {
+        val context = RuntimeEnvironment.getApplication()
+        MsiMonitoringController.recordScanFailed(context, "IllegalStateException: private detail")
+
+        assertEquals("IllegalStateExceptionprivatedetail", MsiMonitoringController.lastScanError(context))
+        assertNull(MsiMonitoringController.lastScanCompletedAt(context))
+
+        MsiMonitoringController.recordScanSucceeded(context, 123456L)
+
+        assertEquals(123456L, MsiMonitoringController.lastScanCompletedAt(context))
+        assertNull(MsiMonitoringController.lastScanError(context))
     }
 
     @Test
