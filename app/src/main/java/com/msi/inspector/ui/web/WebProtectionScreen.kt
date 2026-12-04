@@ -370,9 +370,9 @@ fun WebProtectionScreen(
                                             error: SslError
                                         ) {
                                             pageLoading = false
-                                            pageThreat = true
-                                            pageRiskScore = 100
-                                            pageStatus = "شهادة HTTPS غير موثوقة؛ تم إلغاء الاتصال."
+                                            pageThreat = false
+                                            pageRiskScore = 55
+                                            pageStatus = "شهادة HTTPS غير موثوقة؛ تم إلغاء الاتصال. لا يعني ذلك وحده أن الصفحة برمجية ضارة."
                                             handler.cancel()
                                         }
 
