@@ -1,0 +1,99 @@
+name: MSI Signed Release APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msi-signed-release
+  cancel-in-progress: false
+
+jobs:
+  signed-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Restore private signing key
+        shell: bash
+        env:
+          MSI_KEYSTORE_BASE64: ${{ secrets.MSI_KEYSTORE_BASE64 }}
+          MSI_KEYSTORE_PASSWORD: ${{ secrets.MSI_KEYSTORE_PASSWORD }}
+          MSI_KEY_ALIAS: ${{ secrets.MSI_KEY_ALIAS }}
+          MSI_KEY_PASSWORD: ${{ secrets.MSI_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          for name in MSI_KEYSTORE_BASE64 MSI_KEYSTORE_PASSWORD MSI_KEY_ALIAS MSI_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "Missing required repository secret: $name" >&2
+              exit 1
+            fi
+          done
+          KEYSTORE_PATH="$RUNNER_TEMP/msi-release-signing.jks"
+          printf '%s' "$MSI_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          {
+            echo "MSI_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "MSI_KEYSTORE_PASSWORD=$MSI_KEYSTORE_PASSWORD"
+            echo "MSI_KEY_ALIAS=$MSI_KEY_ALIAS"
+            echo "MSI_KEY_PASSWORD=$MSI_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Run lint and unit tests
+        run: |
+          gradle :app:lintDebug testDebugUnitTest --stacktrace
+
+      - name: Build minified signed Release APK
+        run: |
+          gradle clean :app:assembleRelease --stacktrace
+
+      - name: Verify APK signature, manifest, and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          ANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer | head -n 1)"
+          test -n "$APKSIGNER"
+          test -n "$ANALYZER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          TARGET_SDK="$("$ANALYZER" manifest target-sdk "$APK")"
+          VERSION_NAME="$("$ANALYZER" manifest version-name "$APK")"
+          VERSION_CODE="$("$ANALYZER" manifest version-code "$APK")"
+          DEBUGGABLE="$("$ANALYZER" manifest debuggable "$APK")"
+          test "$TARGET_SDK" -ge 36
+          test "$VERSION_NAME" = "1.1.0-dev"
+          test "$VERSION_CODE" -eq 14
+          test "$DEBUGGABLE" = "false"
+          sha256sum "$APK" > app/build/outputs/apk/release/SHA256SUMS.txt
+          sha256sum --check app/build/outputs/apk/release/SHA256SUMS.txt
+          echo "Verified signed APK: version=$VERSION_NAME ($VERSION_CODE), targetSdk=$TARGET_SDK, debuggable=$DEBUGGABLE"
+
+      - name: Upload signed Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-security-inspector-v1.1.0-dev-signed-release
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/SHA256SUMS.txt
+            app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 30
