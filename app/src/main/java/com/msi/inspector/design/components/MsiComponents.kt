@@ -1,5 +1,12 @@
 package com.msi.inspector.design.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -206,11 +213,20 @@ fun MsiMetricCard(
                 Text(statusSymbol, color = accent, style = MaterialTheme.typography.titleMedium)
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    value,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                AnimatedContent(
+                    targetState = value,
+                    transitionSpec = {
+                        (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 3 })
+                            .togetherWith(fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 3 })
+                    },
+                    label = "metric-value"
+                ) { animatedValue ->
+                    Text(
+                        animatedValue,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 Text(
                     detail,
