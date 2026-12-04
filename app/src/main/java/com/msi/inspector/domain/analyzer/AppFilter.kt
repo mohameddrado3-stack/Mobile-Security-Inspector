@@ -29,8 +29,8 @@ fun filterApplications(
             AppFilter.USER -> !app.isSystem
             AppFilter.SYSTEM -> app.isSystem
             AppFilter.ACTIVE_SPECIAL -> app.specialAccessReasons.isNotEmpty()
-            AppFilter.REQUESTED_SPECIAL -> app.requestedSpecialAccess.isNotEmpty()
-            AppFilter.SENSITIVE -> app.grantedSensitive.isNotEmpty()
+            AppFilter.REQUESTED_SPECIAL -> !app.isSystem && app.requestedSpecialAccess.isNotEmpty()
+            AppFilter.SENSITIVE -> !app.isSystem && app.grantedSensitive.isNotEmpty()
             AppFilter.INCOMPLETE -> app.hasIncompleteEvidence
             AppFilter.TRUSTED -> app.packageName in trustedPackages
             AppFilter.IGNORED -> app.packageName in ignoredPackages
