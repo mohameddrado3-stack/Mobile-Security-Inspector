@@ -57,6 +57,19 @@ class WebLinkAnalyzerTest {
         assertEquals("https://example.com/page", result.normalizedUrl)
     }
     @Test
+    fun invalidAndUnsupportedLinksAreNotScoredAsMalware() {
+        val malformed = WebLinkAnalyzer.analyze("not a valid web address")
+        val unsupported = WebLinkAnalyzer.analyze("ftp://example.com/file")
+
+        assertEquals(WebLinkReviewLevel.REVIEW, malformed.level)
+        assertEquals(WebLinkReviewLevel.REVIEW, unsupported.level)
+        assertEquals(null, malformed.normalizedUrl)
+        assertEquals(null, unsupported.normalizedUrl)
+        assertEquals(0, malformed.riskScore)
+        assertEquals(0, unsupported.riskScore)
+    }
+
+    @Test
     fun rejectsNonHttpSchemesInsteadOfTreatingThemAsWebLinks() {
         val fileResult = WebLinkAnalyzer.analyze("file:///data/local/tmp/page.html")
         val ftpResult = WebLinkAnalyzer.analyze("ftp://example.com/file.apk")
