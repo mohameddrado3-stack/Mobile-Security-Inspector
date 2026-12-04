@@ -5,6 +5,17 @@ plugins {
 }
 
 android {
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        error += listOf(
+            "IconDuplicates",
+            "IconDensities",
+            "IconLauncherShape",
+            "IconXmlAndPng"
+        )
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -18,8 +29,8 @@ android {
         applicationId = "com.msi.inspector"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.8.0"
+        versionCode = 14
+        versionName = "1.1.0-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -71,6 +82,8 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
+    implementation("androidx.webkit:webkit:1.18.0")
+    implementation("com.google.zxing:core:3.5.4")
     implementation("androidx.glance:glance-appwidget:1.2.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")

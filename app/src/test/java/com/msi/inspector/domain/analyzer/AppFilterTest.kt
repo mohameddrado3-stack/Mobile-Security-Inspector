@@ -41,6 +41,28 @@ class AppFilterTest {
         )
     }
 
+    @Test
+    fun systemAppsStayOutOfThirdPartyPermissionFilters() {
+        val userApp = app("com.example.user").copy(
+            grantedSensitive = listOf("android.permission.CAMERA"),
+            requestedSpecialAccess = listOf("accessibility")
+        )
+        val systemApp = app("com.android.platform").copy(
+            isSystem = true,
+            grantedSensitive = listOf("android.permission.CAMERA"),
+            requestedSpecialAccess = listOf("accessibility")
+        )
+        val applications = listOf(userApp, systemApp)
+
+        val requested = filterApplications(applications, "", AppFilter.REQUESTED_SPECIAL)
+        val sensitive = filterApplications(applications, "", AppFilter.SENSITIVE)
+        val system = filterApplications(applications, "", AppFilter.SYSTEM)
+
+        assertEquals(listOf("com.example.user"), requested.map { it.packageName })
+        assertEquals(listOf("com.example.user"), sensitive.map { it.packageName })
+        assertEquals(listOf("com.android.platform"), system.map { it.packageName })
+    }
+
     private fun app(packageName: String) = AppAudit(
         label = packageName,
         packageName = packageName,

@@ -74,6 +74,46 @@ class AppAuditAnalyzerTest {
     }
 
     @Test
+    fun systemAppsAreInformationalEvenWhenTheyUsePrivilegedCapabilities() {
+        val now = 2_000_000_000L
+        val systemApp = CollectedAppEvidence(
+            label = "Android System Component",
+            packageName = "com.android.example",
+            version = "1.0",
+            installer = "النظام",
+            isSystem = true,
+            permissions = listOf(
+                CollectedPermissionEvidence(
+                    "android.permission.CAMERA",
+                    granted = true,
+                    protection = PermissionProtection.DANGEROUS
+                )
+            ),
+            requestedSpecialAccess = listOf("إمكانية الوصول"),
+            accessibilityEnabled = true,
+            deviceAdminEnabled = true,
+            lastUsedAt = now - 40L * 24L * 60L * 60L * 1000L,
+            categoryLabel = null,
+            targetSdk = 35,
+            firstInstallTime = 1L,
+            lastUpdateTime = 2L,
+            signingCertificateSha256 = "SYSTEM",
+            packageMetadataState = PackageMetadataState.AVAILABLE
+        )
+
+        val result = AppAuditAnalyzer.analyze(
+            CollectedDeviceEvidence(listOf(systemApp), vpnActive = null, completedAt = now)
+        ).applications.single()
+
+        assertTrue(result.isSystem)
+        assertEquals(AuditStatus.INFORMATIONAL, result.status)
+        assertFalse(result.needsReview)
+        assertTrue(result.specialAccessReasons.isEmpty())
+        assertFalse(result.signals.any { it.contains("30 يومًا") })
+        assertTrue(result.signals.any { it.contains("تطبيق نظام") })
+    }
+
+    @Test
     fun unavailablePackageMetadataIsPreservedAsUnknownEvidence() {
         val app = CollectedAppEvidence(
             label = "Limited",

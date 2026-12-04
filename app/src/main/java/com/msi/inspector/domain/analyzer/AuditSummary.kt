@@ -18,8 +18,12 @@ data class AuditSummary(
             systemApplications = applications.count { it.isSystem },
             userApplications = applications.count { !it.isSystem },
             activeSpecialAccess = applications.count { it.needsReview },
-            requestedSpecialAccess = applications.count { it.requestedSpecialAccess.isNotEmpty() },
-            applicationsWithSensitivePermissions = applications.count { it.grantedSensitive.isNotEmpty() },
+            requestedSpecialAccess = applications.count {
+                !it.isSystem && it.requestedSpecialAccess.isNotEmpty()
+            },
+            applicationsWithSensitivePermissions = applications.count {
+                !it.isSystem && it.grantedSensitive.isNotEmpty()
+            },
             specialAccessEvidenceUnavailable = applications.any { !it.specialAccessStateAvailable },
             applicationsWithIncompleteEvidence = applications.count { it.hasIncompleteEvidence }
         )

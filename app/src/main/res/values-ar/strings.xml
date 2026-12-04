@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MSI</string>
+    <string name="brand_mark_description">شعار Mobile Security Inspector</string>
     <string name="shortcut_scan_short">افحص الآن</string>
     <string name="shortcut_scan_long">ابدأ فحص مؤشرات التطبيقات</string>
     <string name="shortcut_permissions_short">الصلاحيات</string>

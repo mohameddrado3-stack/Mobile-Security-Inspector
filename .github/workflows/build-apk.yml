@@ -40,6 +40,12 @@ jobs:
             grep -Ei "$BLOCKED" /tmp/msi-release-deps.txt >&2
             exit 1
           fi
+      - name: Verify icon source and resource wiring
+        run: |
+          python3 scripts/generate_icons.py --check
+          python3 scripts/verify_icons.py
+      - name: Run Android lint
+        run: gradle :app:lintDebug --stacktrace
       - name: Run unit tests
         run: gradle testDebugUnitTest --stacktrace
       - name: Build debug and minified release APKs
@@ -64,8 +70,12 @@ jobs:
           MANIFEST_FILE="/tmp/msi-release-manifest.xml"
           "$ANALYZER" manifest print "$APK" > "$MANIFEST_FILE"
           test "$TARGET_SDK" -ge 36
-          test "$VERSION_NAME" = "0.8.0"
-          test "$VERSION_CODE" -eq 11
+          DEBUG_VERSION_NAME="$("$ANALYZER" manifest version-name "$DEBUG_APK")"
+          DEBUG_VERSION_CODE="$("$ANALYZER" manifest version-code "$DEBUG_APK")"
+          test "$VERSION_NAME" = "1.1.0-dev"
+          test "$VERSION_CODE" -eq 14
+          test "$DEBUG_VERSION_NAME" = "1.1.0-dev"
+          test "$DEBUG_VERSION_CODE" -eq 14
           test "$DEBUG_FLAG" = "true"
           if [ "$DEBUGGABLE" != "false" ]; then
             echo "Release APK must not be debuggable (actual: $DEBUGGABLE)" >&2
@@ -75,8 +85,8 @@ jobs:
             echo "Update Center requires INTERNET permission in Release" >&2
             exit 1
           fi
-          if printf '%s\n' "$DEBUG_PERMISSIONS" | grep -q 'android.permission.INTERNET'; then
-            echo "Unexpected INTERNET permission in Debug APK" >&2
+          if ! printf '%s\n' "$DEBUG_PERMISSIONS" | grep -Fxq 'android.permission.INTERNET'; then
+            echo "Debug Web Protection requires INTERNET permission" >&2
             exit 1
           fi
           if ! printf '%s\n' "$PERMISSIONS" | grep -Fxq 'android.permission.FOREGROUND_SERVICE'; then
@@ -85,6 +95,18 @@ jobs:
           fi
           if ! printf '%s\n' "$PERMISSIONS" | grep -Fxq 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE'; then
             echo "Missing special-use foreground service permission in Release" >&2
+            exit 1
+          fi
+          if ! grep -q 'androidx.webkit:webkit:1.18.0' app/build.gradle.kts; then
+            echo "Safe Browsing WebView dependency is missing" >&2
+            exit 1
+          fi
+          if ! grep -q 'WebViewFeature.SAFE_BROWSING_ENABLE' app/src/main/java/com/msi/inspector/ui/web/WebProtectionScreen.kt; then
+            echo "Safe Browsing is not configured in the web protection screen" >&2
+            exit 1
+          fi
+          if ! grep -q 'MsiBrandIntro' app/src/main/java/com/msi/inspector/MainActivity.kt; then
+            echo "Cold-launch brand intro is missing" >&2
             exit 1
           fi
           if ! grep -q 'api.github.com/repos/mohameddrado3-stack/Mobile-Security-Inspector/releases/latest' app/src/main/java/com/msi/inspector/data/updates/GitHubReleaseChecker.kt; then
@@ -158,6 +180,9 @@ jobs:
           echo "Debug manifest verified: debuggable=$DEBUG_FLAG."
           stat -c 'Debug APK bytes: %s' "$DEBUG_APK"
           stat -c 'Release APK bytes: %s' "$APK"
+      - name: Verify icon resources in Debug and Release APKs
+        run: |
+          python3 scripts/verify_icons.py --apk app/build/outputs/apk/debug/app-debug.apk --apk app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Generate and verify checksums
         run: |
           cd app/build/outputs/apk
@@ -166,7 +191,7 @@ jobs:
       - name: Upload debug and unsigned release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: mobile-security-inspector-v0.8.0-verification
+          name: mobile-security-inspector-v1.1.0-dev-verification
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/release/app-release-unsigned.apk

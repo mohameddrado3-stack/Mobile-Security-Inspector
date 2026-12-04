@@ -66,15 +66,15 @@ class AnalyzerTest {
     @Test
     fun activeSpecialFilterOnlyReturnsActiveSignals() {
         val result = filterApplications(applications, "", AppFilter.ACTIVE_SPECIAL)
-        assertEquals(listOf("com.example.system"), result.map { it.packageName })
+        assertTrue(result.isEmpty())
     }
 
     @Test
     fun permissionAnalyzerGroupsSensitivePermissions() {
         val result = PermissionAnalyzer.categories(applications)
-        assertEquals(2, result.size)
+        assertEquals(1, result.size)
         assertTrue(result.any { it.title == "الكاميرا" && it.applicationCount == 1 })
-        assertTrue(result.any { it.title == "الميكروفون" && it.applicationCount == 1 })
+        assertFalse(result.any { it.title == "الميكروفون" })
     }
 
     @Test
@@ -82,9 +82,9 @@ class AnalyzerTest {
         val summary = AuditSummary.from(applications)
         assertEquals(3, summary.totalApplications)
         assertEquals(1, summary.systemApplications)
-        assertEquals(1, summary.activeSpecialAccess)
-        assertEquals(1, summary.requestedSpecialAccess)
-        assertEquals(2, summary.applicationsWithSensitivePermissions)
+        assertEquals(0, summary.activeSpecialAccess)
+        assertEquals(0, summary.requestedSpecialAccess)
+        assertEquals(1, summary.applicationsWithSensitivePermissions)
     }
 
     @Test

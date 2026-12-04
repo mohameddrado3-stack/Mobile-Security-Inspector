@@ -48,6 +48,9 @@ fun MsiDestinationContent(
     periodicScanEnabled: Boolean,
     onPeriodicScanChanged: (Boolean) -> Unit,
     activeMonitoringEnabled: Boolean,
+    activeMonitoringRestoring: Boolean = false,
+    activeMonitoringLastScanAt: Long? = null,
+    activeMonitoringHasScanError: Boolean = false,
     onActiveMonitoringChanged: (Boolean) -> Unit,
     scanIntervalMinutes: Int,
     onScanIntervalMinutesChanged: (Int) -> Unit,
@@ -76,7 +79,8 @@ fun MsiDestinationContent(
             onScan = viewModel::startScan,
             onNavigate = viewModel::navigate,
             onShareReport = onShareReportRequest,
-            onOpenFilter = viewModel::updateFilter
+            onOpenFilter = viewModel::updateFilter,
+            activeMonitoringEnabled = activeMonitoringEnabled
         )
         MsiDestination.APPLICATIONS -> {
             val packageScope = state.packageScope
@@ -170,6 +174,9 @@ fun MsiDestinationContent(
             periodicScanEnabled = periodicScanEnabled,
             onPeriodicScanChanged = onPeriodicScanChanged,
             activeMonitoringEnabled = activeMonitoringEnabled,
+            activeMonitoringRestoring = activeMonitoringRestoring,
+            activeMonitoringLastScanAt = activeMonitoringLastScanAt,
+            activeMonitoringHasScanError = activeMonitoringHasScanError,
             onActiveMonitoringChanged = onActiveMonitoringChanged,
             batteryTrackingEnabled = state.batteryTrackingEnabled,
             onBatteryTrackingChanged = viewModel::setBatteryTrackingEnabled,

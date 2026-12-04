@@ -11,24 +11,32 @@ import android.os.Process
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import androidx.core.app.NotificationManagerCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.msi.inspector.background.MsiMonitoringController
 import com.msi.inspector.background.MsiMonitoringService
+import com.msi.inspector.widget.MsiWidgetStateUpdater
 import com.msi.inspector.background.PeriodicScanScheduler
 import com.msi.inspector.data.preferences.MsiPreferences
 import com.msi.inspector.design.theme.MsiTheme
 import com.msi.inspector.design.theme.MsiThemeMode
 import com.msi.inspector.security.applock.AppLockSettings
 import com.msi.inspector.ui.MsiApp
+import com.msi.inspector.ui.brand.MsiBrandIntro
 import com.msi.inspector.ui.onboarding.MsiPermissionSetupDialog
 import com.msi.inspector.ui.onboarding.MsiNotificationPermissionDialog
 import com.msi.inspector.ui.security.AppLockScreen
@@ -38,6 +46,7 @@ class MainActivity : FragmentActivity() {
     private lateinit var appLockSettings: AppLockSettings
     private lateinit var preferences: MsiPreferences
     private var appLocked by mutableStateOf(false)
+    private var introVisible by mutableStateOf(false)
     private var authenticated = false
     private var promptActive = false
     private var shortcutSequence = 0
@@ -47,6 +56,10 @@ class MainActivity : FragmentActivity() {
     private var useDynamicColor by mutableStateOf(false)
     private var periodicScanEnabled by mutableStateOf(false)
     private var activeMonitoringEnabled by mutableStateOf(false)
+    private var activeMonitoringRestoring by mutableStateOf(false)
+    private var activeMonitoringLastScanAt by mutableStateOf<Long?>(null)
+    private var activeMonitoringHasScanError by mutableStateOf(false)
+    private var monitoringRestoreCheckSequence = 0
     private var scanIntervalMinutes by mutableStateOf(PeriodicScanScheduler.DEFAULT_INTERVAL_MINUTES)
     private var permissionSetupVisible by mutableStateOf(false)
     private var permissionSetupStep by mutableStateOf(0)
@@ -93,17 +106,31 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         loadActiveMonitoringPreference()
+        refreshMonitoringDiagnostics()
     }
 
     override fun onResume() {
         super.onResume()
         val permissionGranted = hasNotificationPermission()
-        if (!MsiMonitoringController.isEnabled(this)) {
+        if (!permissionGranted && (
+                MsiMonitoringController.isEnabled(this) ||
+                    MsiMonitoringController.isStartRequested(this)
+            )
+        ) {
             activeMonitoringEnabled = false
-        }
-        if (activeMonitoringEnabled && !permissionGranted) {
-            persistActiveMonitoringEnabled(false)
+            MsiMonitoringController.disable(this)
             Toast.makeText(this, "توقفت المراقبة لأن إذن الإشعارات لم يعد متاحًا.", Toast.LENGTH_LONG).show()
+        } else if (
+            MsiMonitoringController.isEnabled(this) &&
+            !MsiMonitoringService.isRunning() &&
+            !MsiMonitoringController.isStartRequested(this)
+        ) {
+            loadActiveMonitoringPreference()
+        } else if (
+            !MsiMonitoringController.isEnabled(this) &&
+            !MsiMonitoringController.isStartRequested(this)
+        ) {
+            activeMonitoringEnabled = false
         }
         if (pendingNotificationSettingsReturn) {
             pendingNotificationSettingsReturn = false
@@ -131,11 +158,13 @@ class MainActivity : FragmentActivity() {
             permissionSetupWaitingForUsageAccess = false
             permissionSetupStep = if (permissionSetupUsageAccessGranted) 2 else 1
         }
+        refreshMonitoringDiagnostics()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        introVisible = savedInstanceState == null
         appLockSettings = AppLockSettings(this)
         preferences = MsiPreferences(this)
         permissionSetupVisible =
@@ -146,10 +175,11 @@ class MainActivity : FragmentActivity() {
         loadPeriodicScanPreference()
         acceptShortcutIntent(intent)
         acceptSharedText(intent)
-        window.statusBarColor = android.graphics.Color.rgb(8, 13, 24)
-        window.navigationBarColor = android.graphics.Color.rgb(7, 11, 22)
+        window.statusBarColor = android.graphics.Color.rgb(10, 14, 23)
+        window.navigationBarColor = android.graphics.Color.rgb(10, 14, 23)
         setContent {
             MsiTheme(mode = themeMode, useDynamicColor = useDynamicColor) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 if (appLocked) {
                     AppLockScreen(onUnlock = ::authenticate)
                 } else {
@@ -162,6 +192,9 @@ class MainActivity : FragmentActivity() {
                         periodicScanEnabled = periodicScanEnabled,
                         onPeriodicScanChanged = ::configurePeriodicScan,
                         activeMonitoringEnabled = activeMonitoringEnabled,
+                        activeMonitoringRestoring = activeMonitoringRestoring,
+                        activeMonitoringLastScanAt = activeMonitoringLastScanAt,
+                        activeMonitoringHasScanError = activeMonitoringHasScanError,
                         onActiveMonitoringChanged = ::configureActiveMonitoring,
                         scanIntervalMinutes = scanIntervalMinutes,
                         onScanIntervalMinutesChanged = ::saveScanIntervalMinutes,
@@ -177,7 +210,7 @@ class MainActivity : FragmentActivity() {
                         notificationsGranted = hasNotificationPermission(),
                         notificationPermissionPreviouslyRequested =
                             preferences.hasRequestedNotificationPermission() ||
-                                !NotificationManagerCompat.from(this).areNotificationsEnabled(),
+                                !NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled(),
                         usageAccessGranted = permissionSetupUsageAccessGranted,
                         onRequestNotifications = {
                             if (hasNotificationPermission()) {
@@ -204,7 +237,7 @@ class MainActivity : FragmentActivity() {
                                     permissionSetupWaitingForUsageAccess = false
                                     permissionSetupStep = 1
                                     Toast.makeText(
-                                        this,
+                                        this@MainActivity,
                                         "تعذر فتح إعدادات Usage Access. يمكنك تخطيها أو المحاولة مجددًا.",
                                         Toast.LENGTH_LONG
                                     ).show()
@@ -223,6 +256,10 @@ class MainActivity : FragmentActivity() {
                         onOpenSettings = ::openNotificationAppSettings,
                         onDismiss = ::dismissNotificationSettingsPrompt
                     )
+                }
+                if (introVisible) {
+                    MsiBrandIntro(onFinished = { introVisible = false })
+                }
                 }
             }
         }
@@ -377,31 +414,100 @@ class MainActivity : FragmentActivity() {
     }
 
 
-    private fun loadActiveMonitoringPreference() {
-        if (!MsiMonitoringController.isEnabled(this)) {
-            activeMonitoringEnabled = false
-            return
-        }
-        val permissionGranted = hasNotificationPermission()
-        if (permissionGranted) {
-            activeMonitoringEnabled = true
-            if (!MsiMonitoringService.isRunning()) {
-                runCatching { MsiMonitoringController.enable(this) }.onFailure {
-                    activeMonitoringEnabled = false
-                    MsiMonitoringController.disable(this)
-                    Toast.makeText(
-                        this,
-                        "تعذر استئناف المراقبة النشطة.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        } else {
-            activeMonitoringEnabled = false
-            MsiMonitoringController.disable(this)
-        }
+    private fun refreshMonitoringDiagnostics() {
+        activeMonitoringLastScanAt = MsiMonitoringController.lastScanCompletedAt(this)
+        activeMonitoringHasScanError = MsiMonitoringController.lastScanError(this) != null
     }
 
+    private fun loadActiveMonitoringPreference() {
+        if (!hasNotificationPermission()) {
+            monitoringRestoreCheckSequence += 1
+            activeMonitoringRestoring = false
+            activeMonitoringEnabled = false
+            MsiMonitoringController.disable(this)
+            return
+        }
+
+        if (MsiMonitoringController.isStartRequested(this)) {
+            activeMonitoringRestoring = false
+            activeMonitoringEnabled = false
+            reconcileMonitoringStartAfterDelay()
+            return
+        }
+
+        if (MsiMonitoringController.isEnabled(this)) {
+            activeMonitoringEnabled = true
+            if (MsiMonitoringService.isRunning()) {
+                activeMonitoringRestoring = false
+                monitoringRestoreCheckSequence += 1
+                updateWidgetMonitoringState(true)
+            } else {
+                activeMonitoringRestoring = true
+                reconcileRestoredMonitoringAfterDelay()
+            }
+            return
+        }
+
+        monitoringRestoreCheckSequence += 1
+        activeMonitoringRestoring = false
+        activeMonitoringEnabled = false
+    }
+
+    private fun reconcileRestoredMonitoringAfterDelay() {
+        val sequence = ++monitoringRestoreCheckSequence
+        window.decorView.postDelayed({
+            if (sequence != monitoringRestoreCheckSequence || isFinishing || isDestroyed) {
+                return@postDelayed
+            }
+            if (!MsiMonitoringController.isEnabled(this) ||
+                MsiMonitoringController.isStartRequested(this)
+            ) {
+                return@postDelayed
+            }
+            if (MsiMonitoringService.isRunning()) {
+                activeMonitoringRestoring = false
+                activeMonitoringEnabled = true
+                updateWidgetMonitoringState(true)
+                return@postDelayed
+            }
+
+            activeMonitoringRestoring = false
+            activeMonitoringEnabled = false
+            MsiMonitoringController.markStartFailed(this)
+            updateWidgetMonitoringState(false)
+            Toast.makeText(
+                this,
+                "لم يستعد Android خدمة المراقبة بعد إعادة تشغيلها. أوقف MSI الحالة القديمة؛ يمكنك تفعيل المراقبة مرة أخرى من الأدوات.",
+                Toast.LENGTH_LONG
+            ).show()
+        }, MONITOR_RESTORE_GRACE_PERIOD_MILLIS)
+    }
+
+    private fun reconcileMonitoringStartAfterDelay() {
+        window.decorView.postDelayed({
+            val started = MsiMonitoringController.isEnabled(this) &&
+                MsiMonitoringService.isRunning()
+            activeMonitoringRestoring = false
+            activeMonitoringEnabled = started
+            updateWidgetMonitoringState(started)
+            if (!started && MsiMonitoringController.isStartRequested(this)) {
+                MsiMonitoringController.markStartFailed(this)
+                Toast.makeText(
+                    this,
+                    "لم تكتمل بداية خدمة المراقبة. تم إيقاف المحاولة بدل تكرار تشغيلها عند فتح التطبيق.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }, MONITOR_START_TIMEOUT_MILLIS)
+    }
+
+    private fun updateWidgetMonitoringState(enabled: Boolean) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                MsiWidgetStateUpdater.updateMonitoringState(this@MainActivity, enabled)
+            }
+        }
+    }
     private fun configureActiveMonitoring(enabled: Boolean) {
         if (!enabled) {
             pendingMonitoringEnable = false
@@ -422,19 +528,25 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun persistActiveMonitoringEnabled(enabled: Boolean) {
-        activeMonitoringEnabled = enabled
         if (!enabled) {
-            MsiMonitoringController.disable(this)
-            return
-        }
-        try {
-            MsiMonitoringController.enable(this)
-        } catch (_: Exception) {
+            activeMonitoringRestoring = false
             activeMonitoringEnabled = false
             MsiMonitoringController.disable(this)
+            updateWidgetMonitoringState(false)
+            return
+        }
+
+        activeMonitoringRestoring = false
+        activeMonitoringEnabled = false
+        try {
+            MsiMonitoringController.enable(this)
+            reconcileMonitoringStartAfterDelay()
+        } catch (_: Exception) {
+            activeMonitoringEnabled = false
+            MsiMonitoringController.markStartFailed(this)
             Toast.makeText(
                 this,
-                "تعذر تشغيل خدمة المراقبة. افتح التطبيق وحاول مرة أخرى.",
+                "تعذر إرسال طلب تشغيل خدمة المراقبة. لم يتم حفظها كمفعّلة.",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -542,6 +654,8 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         private const val MAX_SHARED_TEXT_LENGTH = 4096
+        private const val MONITOR_START_TIMEOUT_MILLIS = 4_000L
+        private const val MONITOR_RESTORE_GRACE_PERIOD_MILLIS = 6_000L
         const val EXTRA_SHORTCUT = "com.msi.inspector.shortcut"
         const val ACTION_SHORTCUT_SCAN = "com.msi.inspector.action.SCAN"
         const val ACTION_SHORTCUT_PERMISSIONS = "com.msi.inspector.action.PERMISSIONS"

@@ -55,6 +55,9 @@ fun ToolsScreen(
     periodicScanEnabled: Boolean = false,
     onPeriodicScanChanged: (Boolean) -> Unit = {},
     activeMonitoringEnabled: Boolean = false,
+    activeMonitoringRestoring: Boolean = false,
+    activeMonitoringLastScanAt: Long? = null,
+    activeMonitoringHasScanError: Boolean = false,
     onActiveMonitoringChanged: (Boolean) -> Unit = {},
     batteryTrackingEnabled: Boolean = true,
     onBatteryTrackingChanged: (Boolean) -> Unit = {},
@@ -84,6 +87,9 @@ fun ToolsScreen(
         UpdateCenterCard(currentVersion = BuildConfig.VERSION_NAME)
         ActiveMonitoringCard(
             enabled = activeMonitoringEnabled,
+            isRestoring = activeMonitoringRestoring,
+            lastScanAt = activeMonitoringLastScanAt,
+            hasLastScanError = activeMonitoringHasScanError,
             onEnabledChanged = onActiveMonitoringChanged
         )
         MsiCard {

@@ -44,7 +44,7 @@ object MsiScanNotifications {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_msi_notification)
-            .setColor(Color.rgb(112, 231, 209))
+            .setColor(Color.rgb(0, 229, 255))
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setOnlyAlertOnce(true)

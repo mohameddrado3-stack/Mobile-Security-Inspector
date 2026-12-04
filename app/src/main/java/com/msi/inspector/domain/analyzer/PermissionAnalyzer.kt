@@ -104,11 +104,11 @@ object PermissionAnalyzer {
     fun categoryFor(permission: String): String? = permissionCategories[permission]
 
     fun categories(applications: List<AppAudit>): List<PermissionCategory> {
-        return buildCategories(applications, includeEmpty = false)
+        return buildCategories(applications.filterNot { it.isSystem }, includeEmpty = false)
     }
 
     fun dashboardCategories(applications: List<AppAudit>): List<PermissionCategory> {
-        return buildCategories(applications, includeEmpty = true)
+        return buildCategories(applications.filterNot { it.isSystem }, includeEmpty = true)
     }
 
     private fun buildCategories(

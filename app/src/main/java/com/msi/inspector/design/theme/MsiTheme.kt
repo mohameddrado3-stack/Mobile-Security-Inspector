@@ -31,19 +31,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.msi.inspector.R
 
-object MsiColors {
-    val Background = Color(0xFF080D18)
-    val Surface = Color(0xFF10243A)
-    val SurfaceElevated = Color(0xFF18283B)
-    val Accent = Color(0xFF70E7D1)
-    val Calm = Accent
-    val Review = Color(0xFFFF9B45)
-    val Attention = Color(0xFFFF604D)
-    val TextPrimary = Color(0xFFF1F5FA)
-    val TextSecondary = Color(0xFF9AA9BA)
-    val Outline = Color(0xFF243750)
-    val Info = Color(0xFF85B8FF)
-}
 @Immutable
 data class MsiSemanticColors(
     val calm: Color,
@@ -53,17 +40,17 @@ data class MsiSemanticColors(
 )
 
 private val msiDarkSemantic = MsiSemanticColors(
-    calm = MsiColors.Accent,
-    review = MsiColors.Review,
-    attention = MsiColors.Attention,
+    calm = MsiColors.Safe,
+    review = MsiColors.Warning,
+    attention = MsiColors.Critical,
     info = MsiColors.Info
 )
 
 private val msiLightSemantic = MsiSemanticColors(
-    calm = Color(0xFF006B61),
-    review = Color(0xFF9A5B00),
-    attention = Color(0xFFC12B20),
-    info = Color(0xFF2B5C93)
+    calm = Color(0xFF087C64),
+    review = Color(0xFF925D00),
+    attention = Color(0xFFB42318),
+    info = Color(0xFF245B8A)
 )
 
 val LocalMsiSemanticColors = staticCompositionLocalOf { msiDarkSemantic }
@@ -85,7 +72,8 @@ private fun msiStyle(
     fontFamily = MsiFontFamily,
     fontWeight = weight,
     fontSize = size.sp,
-    lineHeight = lineHeightEm.em
+    lineHeight = lineHeightEm.em,
+    fontFeatureSettings = "tnum"
 )
 
 private val msiTypography = Typography(
@@ -119,24 +107,24 @@ enum class MsiThemeMode {
 }
 
 private val msiDarkScheme = darkColorScheme(
-    primary = MsiColors.Accent,
-    onPrimary = Color(0xFF080D18),
-    secondary = Color(0xFF9CC8FF),
+    primary = MsiColors.Cyan,
+    onPrimary = MsiColors.ButtonText,
+    secondary = Color(0xFF60A5FA),
     onSecondary = Color(0xFF071426),
     tertiary = MsiColors.Review,
     background = MsiColors.Background,
     onBackground = MsiColors.TextPrimary,
     surface = MsiColors.Surface,
     onSurface = MsiColors.TextPrimary,
-    surfaceVariant = Color(0xFF1B3149),
+    surfaceVariant = Color(0xFF1A2638),
     onSurfaceVariant = MsiColors.TextSecondary,
-    outline = Color(0xFF5E7186),
+    outline = Color(0xFF64748B),
     outlineVariant = MsiColors.Outline,
     surfaceContainerLowest = MsiColors.Background,
     surfaceContainerLow = MsiColors.Surface,
     surfaceContainer = MsiColors.Surface,
     surfaceContainerHigh = MsiColors.SurfaceElevated,
-    surfaceContainerHighest = Color(0xFF1F3249),
+    surfaceContainerHighest = Color(0xFF1B293D),
     error = MsiColors.Attention
 )
 
@@ -153,25 +141,25 @@ private val msiAmoledScheme = msiDarkScheme.copy(
 )
 
 private val msiLightScheme = lightColorScheme(
-    primary = Color(0xFF006B61),
+    primary = Color(0xFF00647A),
     onPrimary = Color.White,
-    secondary = Color(0xFF345D83),
+    secondary = Color(0xFF2454A6),
     onSecondary = Color.White,
-    tertiary = Color(0xFF855900),
-    background = Color(0xFFF4F7FA),
-    onBackground = Color(0xFF15212C),
-    surface = Color.White,
-    onSurface = Color(0xFF15212C),
-    surfaceVariant = Color(0xFFE7EEF3),
-    onSurfaceVariant = Color(0xFF526575),
-    outline = Color(0xFF7A8C9B),
-    outlineVariant = Color(0xFFD5DEE6),
+    tertiary = Color(0xFF8A5700),
+    background = Color(0xFFF3F7FA),
+    onBackground = Color(0xFF101C2A),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF101C2A),
+    surfaceVariant = Color(0xFFE6EEF4),
+    onSurfaceVariant = Color(0xFF526477),
+    outline = Color(0xFF66798D),
+    outlineVariant = Color(0xFFD5E0E9),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFF8FAFC),
     surfaceContainer = Color.White,
-    surfaceContainerHigh = Color(0xFFEDF2F6),
-    surfaceContainerHighest = Color(0xFFE7EEF3),
-    error = Color(0xFFB7473E)
+    surfaceContainerHigh = Color(0xFFECF2F6),
+    surfaceContainerHighest = Color(0xFFE2EAF1),
+    error = Color(0xFFB42318)
 )
 
 @Composable
@@ -204,9 +192,9 @@ fun MsiTheme(
         }
     }
     val semantic = if (mode == MsiThemeMode.LIGHT) {
-        msiLightSemantic.copy(calm = colors.primary)
+        msiLightSemantic
     } else {
-        msiDarkSemantic.copy(calm = colors.primary)
+        msiDarkSemantic
     }
     CompositionLocalProvider(LocalMsiSemanticColors provides semantic) {
         MaterialTheme(
