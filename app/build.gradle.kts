@@ -1,3 +1,16 @@
+val releaseSigningEnvironment = listOf(
+    "MSI_KEYSTORE_PATH",
+    "MSI_KEYSTORE_PASSWORD",
+    "MSI_KEY_ALIAS",
+    "MSI_KEY_PASSWORD"
+).associateWith { providers.environmentVariable(it).orNull }
+
+val configuredSigningValues = releaseSigningEnvironment.values.count { !it.isNullOrBlank() }
+require(configuredSigningValues == 0 || configuredSigningValues == releaseSigningEnvironment.size) {
+    "Release signing is partially configured. Provide all MSI signing environment variables."
+}
+val hasReleaseSigning = configuredSigningValues == releaseSigningEnvironment.size
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -37,6 +50,17 @@ android {
         jvmTarget = "17"
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(requireNotNull(releaseSigningEnvironment["MSI_KEYSTORE_PATH"]))
+                storePassword = requireNotNull(releaseSigningEnvironment["MSI_KEYSTORE_PASSWORD"])
+                keyAlias = requireNotNull(releaseSigningEnvironment["MSI_KEY_ALIAS"])
+                keyPassword = requireNotNull(releaseSigningEnvironment["MSI_KEY_PASSWORD"])
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isDebuggable = true
@@ -49,6 +73,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
