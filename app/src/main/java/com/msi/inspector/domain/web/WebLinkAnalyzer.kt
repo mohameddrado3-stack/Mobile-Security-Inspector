@@ -90,7 +90,7 @@ object WebLinkAnalyzer {
             subdomains.any { it == brand || it.startsWith("$brand-") || it.endsWith("-$brand") }
         }
         if (deceptiveBrand) {
-            add(22, "اسم علامة معروفة يظهر داخل نطاق فرعي بينما النطاق الأساسي مختلف.")
+            add(35, "اسم علامة معروفة يظهر داخل نطاق فرعي بينما النطاق الأساسي مختلف.")
         }
         val suspiciousSubdomain = subdomains.any { label ->
             credentialWords.any { word ->
