@@ -197,7 +197,7 @@ class MainActivity : FragmentActivity() {
                         notificationsGranted = hasNotificationPermission(),
                         notificationPermissionPreviouslyRequested =
                             preferences.hasRequestedNotificationPermission() ||
-                                !NotificationManagerCompat.from(this).areNotificationsEnabled(),
+                                !NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled(),
                         usageAccessGranted = permissionSetupUsageAccessGranted,
                         onRequestNotifications = {
                             if (hasNotificationPermission()) {
@@ -224,7 +224,7 @@ class MainActivity : FragmentActivity() {
                                     permissionSetupWaitingForUsageAccess = false
                                     permissionSetupStep = 1
                                     Toast.makeText(
-                                        this,
+                                        this@MainActivity,
                                         "تعذر فتح إعدادات Usage Access. يمكنك تخطيها أو المحاولة مجددًا.",
                                         Toast.LENGTH_LONG
                                     ).show()
