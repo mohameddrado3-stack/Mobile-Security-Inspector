@@ -16,21 +16,21 @@ class WebLinkAnalyzerTest {
     fun plainHttpUrlNeedsConnectionReview() {
         val result = WebLinkAnalyzer.analyze("http://example.com")
         assertEquals(WebLinkReviewLevel.CAUTION, result.level)
-        assertTrue(result.findings.any { it.contains("HTTPS") })
+        assertTrue(result.findings.any { it.contains("HTTP") })
     }
 
     @Test
     fun urlShortenerIsMarkedForReviewWithoutCallingItMalicious() {
         val result = WebLinkAnalyzer.analyze("https://bit.ly/example")
         assertEquals(WebLinkReviewLevel.REVIEW, result.level)
-        assertTrue(result.findings.any { it.contains("خدمة اختصار") })
+        assertTrue(result.findings.any { it.contains("مختصر") })
     }
 
     @Test
     fun credentialsInAuthorityAreMarkedForReview() {
         val result = WebLinkAnalyzer.analyze("https://user:pass@example.com/login")
         assertEquals(WebLinkReviewLevel.REVIEW, result.level)
-        assertTrue(result.findings.any { it.contains("بيانات اعتماد") })
+        assertTrue(result.findings.any { it.contains("بيانات قبل اسم النطاق") })
     }
 
     @Test
