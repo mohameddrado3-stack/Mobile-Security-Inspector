@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import com.msi.inspector.domain.model.ApkInspectionResult
+import com.msi.inspector.domain.model.ApkSystemPackageStatus
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
@@ -80,15 +81,37 @@ class AndroidApkInspector(context: Context) {
             val cleartextTraffic = targetSdk < Build.VERSION_CODES.P ||
                 applicationInfo.flags and ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC != 0
             val signingFingerprint = signingCertificate(packageInfo)
+            val systemPackageStatus = installedSystemPackageStatus(packageInfo)
+            val isVerifiedSystemPackage =
+                systemPackageStatus == ApkSystemPackageStatus.VERIFIED_SIGNATURE
 
             val warnings = buildList {
-                addAll(archive.warnings)
+                addAll(
+                    if (isVerifiedSystemPackage) {
+                        archive.warnings.filterNot {
+                            it.contains("مراجع إلى واجهات Android حساسة")
+                        }
+                    } else {
+                        archive.warnings
+                    }
+                )
+                when (systemPackageStatus) {
+                    ApkSystemPackageStatus.VERIFIED_SIGNATURE ->
+                        add("تمت مطابقة الملف مع تطبيق نظام مثبت عبر سلسلة شهادة التوقيع.")
+                    ApkSystemPackageStatus.SIGNATURE_MISMATCH ->
+                        add("اسم الحزمة يطابق تطبيق نظام مثبتًا، لكن شهادة التوقيع مختلفة؛ لم تتم مطابقة هوية النظام.")
+                    ApkSystemPackageStatus.SIGNATURE_UNAVAILABLE ->
+                        add("وُجد تطبيق نظام بالاسم نفسه، لكن تعذر التحقق من تطابق شهادة التوقيع.")
+                    ApkSystemPackageStatus.NOT_INSTALLED_SYSTEM -> Unit
+                }
                 if (!archive.integrityVerified) {
                     add("لم يتم تأكيد سلامة كل عناصر ZIP؛ لا تثبّت الملف اعتمادًا على هذا الفحص وحده.")
                 }
                 if (debuggable) add("علامة debuggable مفعّلة في ملف التطبيق.")
-                if (dangerous.isNotEmpty()) {
+                if (dangerous.isNotEmpty() && !isVerifiedSystemPackage) {
                     add("يطلب الملف ${dangerous.size} صلاحية مصنفة حساسة من Android.")
+                } else if (dangerous.isNotEmpty()) {
+                    add("صلاحيات الوصول الحساسة هنا ضمن تطبيق نظام تمت مطابقة توقيعه؛ لا تُعد خطرًا منفردًا.")
                 }
                 if (unclassified.isNotEmpty()) {
                     add("تعذر تصنيف ${unclassified.size} صلاحية على هذا الجهاز.")
@@ -100,8 +123,10 @@ class AndroidApkInspector(context: Context) {
                 if (targetSdk < 28) {
                     add("يستهدف التطبيق مستوى Android قديمًا نسبيًا؛ راجع توافقه وتحديثاته.")
                 }
-                if (unprotectedComponents.isNotEmpty()) {
+                if (unprotectedComponents.isNotEmpty() && !isVerifiedSystemPackage) {
                     add("يحتوي الملف على ${unprotectedComponents.size} مكوّنًا مصدّرًا دون صلاحية حماية معلنة؛ راجع الحاجة إلى إتاحته.")
+                } else if (unprotectedComponents.isNotEmpty()) {
+                    add("المكونات المصدّرة جزء من تطبيق نظام مطابق؛ تُعرض كمعلومة ولا تُصنف خطرًا تلقائيًا.")
                 }
                 if (isEmpty()) add("لم تظهر مؤشرات المراجعة المحددة في هذا الفحص.")
             }
@@ -129,12 +154,58 @@ class AndroidApkInspector(context: Context) {
                 exportedComponentCount = exportedComponents.size,
                 unprotectedExportedComponents = unprotectedComponents,
                 codeIndicators = archive.codeIndicators,
-                warnings = warnings.distinct()
+                warnings = warnings.distinct(),
+                systemPackageStatus = systemPackageStatus
             )
         } catch (error: Exception) {
             cachedFile.delete()
             throw error
         }
+    }
+
+    private fun installedSystemPackageStatus(
+        scannedPackageInfo: PackageInfo
+    ): ApkSystemPackageStatus {
+        val installedApplication = runCatching {
+            packageManager.getApplicationInfo(scannedPackageInfo.packageName, 0)
+        }.getOrNull() ?: return ApkSystemPackageStatus.NOT_INSTALLED_SYSTEM
+
+        val systemFlags = ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+        if (installedApplication.flags and systemFlags == 0) {
+            return ApkSystemPackageStatus.NOT_INSTALLED_SYSTEM
+        }
+
+        val installedPackageInfo = runCatching {
+            packageManager.getPackageInfo(scannedPackageInfo.packageName, packageInfoFlags())
+        }.getOrNull() ?: return ApkSystemPackageStatus.SIGNATURE_UNAVAILABLE
+
+        val scannedSigners = signingCertificateHistoryDigests(scannedPackageInfo)
+        val installedSigners = signingCertificateHistoryDigests(installedPackageInfo)
+        if (scannedSigners.isEmpty() || installedSigners.isEmpty()) {
+            return ApkSystemPackageStatus.SIGNATURE_UNAVAILABLE
+        }
+
+        return if (scannedSigners.intersect(installedSigners).isNotEmpty()) {
+            ApkSystemPackageStatus.VERIFIED_SIGNATURE
+        } else {
+            ApkSystemPackageStatus.SIGNATURE_MISMATCH
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signingCertificateHistoryDigests(packageInfo: PackageInfo): Set<String> {
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = packageInfo.signingInfo
+            (signingInfo?.apkContentsSigners.orEmpty().toList() +
+                signingInfo?.signingCertificateHistory.orEmpty().toList()).distinct()
+        } else {
+            packageInfo.signatures?.toList().orEmpty()
+        }
+        return signatures.map { signature ->
+            val digest = MessageDigest.getInstance("SHA-256")
+            digest.digest(signature.toByteArray())
+                .joinToString("") { byte -> "%02X".format(byte) }
+        }.toSet()
     }
 
     private data class ExportedComponent(
