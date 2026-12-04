@@ -52,12 +52,16 @@ object AppAuditAnalyzer {
         val categories = grantedSensitive.mapNotNull(PermissionAnalyzer::categoryFor).distinct()
         val specialAccessStateAvailable =
             evidence.accessibilityEnabled != null && evidence.deviceAdminEnabled != null
-        val specialReasons = buildList {
-            if (evidence.accessibilityEnabled == true) {
-                add("خدمة إمكانية الوصول مفعّلة لهذا التطبيق.")
-            }
-            if (evidence.deviceAdminEnabled == true) {
-                add("هذا التطبيق مفعّل كمسؤول جهاز.")
+        val specialReasons = if (evidence.isSystem) {
+            emptyList()
+        } else {
+            buildList {
+                if (evidence.accessibilityEnabled == true) {
+                    add("خدمة إمكانية الوصول مفعّلة لهذا التطبيق.")
+                }
+                if (evidence.deviceAdminEnabled == true) {
+                    add("هذا التطبيق مفعّل كمسؤول جهاز.")
+                }
             }
         }
         val unusedForAtLeastThirtyDays = evidence.lastUsedAt?.let {
@@ -88,14 +92,20 @@ object AppAuditAnalyzer {
             if (unknownGrantState.isNotEmpty()) {
                 add("تعذر التحقق من حالة منح ${unknownGrantState.size} صلاحية؛ لم تُحسب كممنوحة أو غير ممنوحة.")
             }
-            if (evidence.requestedSpecialAccess.isNotEmpty()) {
-                add("التطبيق يطلب إعدادات وصول خاصة في ملفه، لكن حالة تفعيلها لا يمكن تأكيدها من هذا الفحص.")
+            if (evidence.isSystem) {
+                add("تطبيق نظام أو تطبيق مُحدّث من النظام؛ تُعرض صلاحياته كسياق وظيفي ولا تُصنّف خطرًا تلقائيًا.")
+            } else if (evidence.requestedSpecialAccess.isNotEmpty()) {
+                add("التطبيق يطلب إعداد وصول خاص؛ حالة التفعيل تُعرض منفصلة عن طلب الصلاحية.")
             }
             if (categories.isNotEmpty()) {
                 add(
-                    "صلاحيات Android الحساسة الممنوحة: " +
-                        categories.joinToString("، ") +
-                        ". قد تكون مطلوبة لوظيفة التطبيق ولا تعني أنه ضار."
+                    if (evidence.isSystem) {
+                        "صلاحيات النظام الممنوحة ضمن وظائف Android: " + categories.joinToString("، ")
+                    } else {
+                        "صلاحيات Android الحساسة الممنوحة: " +
+                            categories.joinToString("، ") +
+                            ". قد تكون مطلوبة لوظيفة التطبيق ولا تعني أنه ضار."
+                    }
                 )
             }
             val confirmedNotGrantedSensitive = requested
@@ -104,10 +114,10 @@ object AppAuditAnalyzer {
                         !it.granted &&
                         it.protection == PermissionProtection.DANGEROUS
                 }
-            if (confirmedNotGrantedSensitive.isNotEmpty()) {
+            if (!evidence.isSystem && confirmedNotGrantedSensitive.isNotEmpty()) {
                 add("هناك صلاحيات حساسة مطلوبة لكنها غير ممنوحة حاليًا.")
             }
-            if (unusedForAtLeastThirtyDays && grantedSensitive.isNotEmpty()) {
+            if (!evidence.isSystem && unusedForAtLeastThirtyDays && grantedSensitive.isNotEmpty()) {
                 add("لدى التطبيق صلاحيات حساسة ممنوحة، ولم يُرصد استخدام له خلال 30 يومًا على الأقل (حسب Usage Access المفعّل اختياريًا).")
             }
             if (isEmpty()) add("لم تظهر المؤشرات المحددة في هذا الفحص.")
