@@ -2,6 +2,9 @@ name: MSI Signed Release APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - release/msi-v1.1.0-signed-prep
 
 permissions:
   contents: read
