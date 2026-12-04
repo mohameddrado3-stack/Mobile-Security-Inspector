@@ -12,6 +12,7 @@ import com.msi.inspector.domain.model.ApkInspectionResult
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -20,10 +21,7 @@ class AndroidApkInspector(context: Context) {
     private val packageManager = appContext.packageManager
 
     suspend fun inspect(uri: Uri): ApkInspectionResult = withContext(Dispatchers.IO) {
-        val fileName = displayName(uri)
-        if (!fileName.endsWith(".apk", ignoreCase = true)) {
-            throw IllegalArgumentException("اختار ملفًا بامتداد APK.")
-        }
+        val fileName = displayName(uri).ifBlank { "selected.apk" }
 
         val directory = File(appContext.cacheDir, "apk-scan").apply { mkdirs() }
         directory.listFiles()
@@ -33,7 +31,19 @@ class AndroidApkInspector(context: Context) {
 
         try {
             copyBounded(uri, cachedFile)
-            val archive = ApkArchiveAnalyzer.analyze(cachedFile)
+            val containsManifest = try {
+                ZipFile(cachedFile).use { it.getEntry("AndroidManifest.xml") != null }
+            } catch (_: Exception) {
+                throw IllegalArgumentException("الملف المحدد ليس أرشيف APK صالحًا أو أن بنيته تالفة.")
+            }
+            if (!containsManifest) {
+                throw IllegalArgumentException("لم يتم العثور على AndroidManifest داخل الملف. اختر APK وليس ZIP أو AAB.")
+            }
+            val archive = try {
+                ApkArchiveAnalyzer.analyze(cachedFile)
+            } catch (_: Exception) {
+                throw IllegalArgumentException("تعذر تحليل ملفات APK الداخلية. قد يكون الملف تالفًا أو غير مدعوم.")
+            }
             val packageInfo = packageManager.getPackageArchiveInfo(
                 cachedFile.absolutePath,
                 packageInfoFlags()
@@ -150,19 +160,23 @@ class AndroidApkInspector(context: Context) {
         }
 
     private fun displayName(uri: Uri): String {
-        val name = appContext.contentResolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0) cursor.getString(index) else null
-            } else null
-        }
-        return name?.takeIf(String::isNotBlank) ?: uri.lastPathSegment.orEmpty()
+        val name = runCatching {
+            appContext.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0) cursor.getString(index) else null
+                } else null
+            }
+        }.getOrNull()
+        return name?.takeIf(String::isNotBlank)
+            ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf(String::isNotBlank)
+            ?: "selected.apk"
     }
 
     private fun copyBounded(uri: Uri, destination: File) {
@@ -189,7 +203,8 @@ class AndroidApkInspector(context: Context) {
 
     @Suppress("DEPRECATION")
     private fun packageInfoFlags(): Int {
-        val common = PackageManager.GET_PERMISSIONS or
+        val common = PackageManager.GET_META_DATA or
+            PackageManager.GET_PERMISSIONS or
             PackageManager.GET_ACTIVITIES or
             PackageManager.GET_SERVICES or
             PackageManager.GET_RECEIVERS or
