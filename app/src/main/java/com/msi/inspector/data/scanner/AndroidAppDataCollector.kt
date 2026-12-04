@@ -84,7 +84,10 @@ class AndroidAppDataCollector(context: Context) {
             packageName = packageName,
             version = packageInfo?.versionName?.takeIf(String::isNotBlank) ?: "غير متاح",
             installer = packageReader.installerLabel(packageName),
-            isSystem = (applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+            isSystem = (
+                applicationInfo.flags and
+                    (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)
+                ) != 0,
             permissions = permissions,
             requestedSpecialAccess = packageInfo?.requestedPermissions.orEmpty()
                 .mapNotNull(SpecialPermissionCatalog::requestLabel)
