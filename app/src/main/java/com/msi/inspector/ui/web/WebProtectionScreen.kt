@@ -490,9 +490,9 @@ private fun threatLabel(threatType: Int): String = when (threatType) {
 private suspend fun readQrCode(context: Context, uri: Uri): String? =
     withContext(Dispatchers.IO) {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, bounds)
-        } ?: return@withContext null
+        val boundsStream = context.contentResolver.openInputStream(uri)
+            ?: return@withContext null
+        boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
 
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
 
