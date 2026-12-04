@@ -192,9 +192,9 @@ fun MsiTheme(
         }
     }
     val semantic = if (mode == MsiThemeMode.LIGHT) {
-        msiLightSemantic.copy(calm = colors.primary)
+        msiLightSemantic
     } else {
-        msiDarkSemantic.copy(calm = colors.primary)
+        msiDarkSemantic
     }
     CompositionLocalProvider(LocalMsiSemanticColors provides semantic) {
         MaterialTheme(
