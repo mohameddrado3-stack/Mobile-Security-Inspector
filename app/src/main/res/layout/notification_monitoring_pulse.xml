@@ -12,7 +12,7 @@
         android:layout_width="24dp"
         android:layout_height="24dp"
         android:src="@drawable/ic_msi_shield"
-        android:tint="#70E7D1" />
+        android:tint="#00E5FF" />
 
     <TextView
         android:id="@+id/monitor_notification_brand"

@@ -47,10 +47,10 @@ private val msiDarkSemantic = MsiSemanticColors(
 )
 
 private val msiLightSemantic = MsiSemanticColors(
-    calm = Color(0xFF006B61),
-    review = Color(0xFF9A5B00),
-    attention = Color(0xFFC12B20),
-    info = Color(0xFF2B5C93)
+    calm = Color(0xFF087C64),
+    review = Color(0xFF925D00),
+    attention = Color(0xFFB42318),
+    info = Color(0xFF245B8A)
 )
 
 val LocalMsiSemanticColors = staticCompositionLocalOf { msiDarkSemantic }
@@ -141,25 +141,25 @@ private val msiAmoledScheme = msiDarkScheme.copy(
 )
 
 private val msiLightScheme = lightColorScheme(
-    primary = Color(0xFF006B61),
+    primary = Color(0xFF00647A),
     onPrimary = Color.White,
-    secondary = Color(0xFF345D83),
+    secondary = Color(0xFF2454A6),
     onSecondary = Color.White,
-    tertiary = Color(0xFF855900),
-    background = Color(0xFFF4F7FA),
-    onBackground = Color(0xFF15212C),
-    surface = Color.White,
-    onSurface = Color(0xFF15212C),
-    surfaceVariant = Color(0xFFE7EEF3),
-    onSurfaceVariant = Color(0xFF526575),
-    outline = Color(0xFF7A8C9B),
-    outlineVariant = Color(0xFFD5DEE6),
+    tertiary = Color(0xFF8A5700),
+    background = Color(0xFFF3F7FA),
+    onBackground = Color(0xFF101C2A),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF101C2A),
+    surfaceVariant = Color(0xFFE6EEF4),
+    onSurfaceVariant = Color(0xFF526477),
+    outline = Color(0xFF66798D),
+    outlineVariant = Color(0xFFD5E0E9),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFF8FAFC),
     surfaceContainer = Color.White,
-    surfaceContainerHigh = Color(0xFFEDF2F6),
-    surfaceContainerHighest = Color(0xFFE7EEF3),
-    error = Color(0xFFB7473E)
+    surfaceContainerHigh = Color(0xFFECF2F6),
+    surfaceContainerHighest = Color(0xFFE2EAF1),
+    error = Color(0xFFB42318)
 )
 
 @Composable
