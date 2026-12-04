@@ -142,9 +142,7 @@ fun WebProtectionScreen(
         }
     }
 
-    val currentAnalysis = analysis ?: remember(address) {
-        address.takeIf(String::isNotBlank)?.let(WebLinkAnalyzer::analyze)
-    }
+    val currentAnalysis = analysis
 
     fun analyzeAddress() {
         val parsed = WebLinkAnalyzer.analyze(address)
