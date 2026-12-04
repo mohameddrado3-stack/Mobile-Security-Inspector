@@ -14,9 +14,10 @@ fun sortApplications(
     order: ApplicationSortOrder
 ): List<AppAudit> = when (order) {
     ApplicationSortOrder.INDICATORS -> applications.sortedWith(
-        compareByDescending<AppAudit> { it.specialAccessReasons.isNotEmpty() }
-            .thenByDescending { it.requestedSpecialAccess.isNotEmpty() }
-            .thenByDescending { it.grantedSensitive.size }
+        compareBy<AppAudit> { it.isSystem }
+            .thenByDescending { !it.isSystem && it.specialAccessReasons.isNotEmpty() }
+            .thenByDescending { !it.isSystem && it.requestedSpecialAccess.isNotEmpty() }
+            .thenByDescending { if (it.isSystem) 0 else it.grantedSensitive.size }
             .thenBy { it.label.lowercase(Locale.ROOT) }
     )
     ApplicationSortOrder.MOST_RECENTLY_INSTALLED -> applications.sortedWith(
