@@ -1,6 +1,7 @@
 package com.msi.inspector.ui.web
 
 import android.content.ClipboardManager
+import android.content.Intent
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -46,6 +47,9 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
@@ -60,6 +64,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewFeature
+import com.msi.inspector.data.history.SecurityInspectionHistoryStore
 import com.msi.inspector.design.components.MsiCard
 import com.msi.inspector.design.components.MsiSectionHeading
 import com.msi.inspector.design.components.MsiStatusChip
@@ -72,6 +77,8 @@ fun WebProtectionScreen(
     onAddressChanged: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val historyStore = remember(context) { SecurityInspectionHistoryStore(context) }
+    var recentHistory by remember { mutableStateOf(historyStore.load(SecurityInspectionHistoryStore.TYPE_WEB)) }
     var analysis by remember { mutableStateOf<WebLinkAnalysis?>(null) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var safeBrowsingReady by remember { mutableStateOf(false) }
@@ -139,6 +146,51 @@ fun WebProtectionScreen(
         address.takeIf(String::isNotBlank)?.let(WebLinkAnalyzer::analyze)
     }
 
+    fun analyzeAddress() {
+        val parsed = WebLinkAnalyzer.analyze(address)
+        analysis = parsed
+        if (parsed.normalizedUrl != null && !parsed.host.isNullOrBlank()) {
+            val score = parsed.riskScore
+            val label = when {
+                score >= 65 -> "مؤشرات مرتفعة"
+                score >= 12 -> "يحتاج مراجعة"
+                else -> "مؤشرات منخفضة"
+            }
+            historyStore.record(
+                type = SecurityInspectionHistoryStore.TYPE_WEB,
+                target = parsed.host,
+                verdict = label,
+                score = score
+            )
+            recentHistory = historyStore.load(SecurityInspectionHistoryStore.TYPE_WEB)
+        }
+    }
+
+    fun shareLinkReport(report: WebLinkAnalysis, score: Int, label: String) {
+        val shareText = buildString {
+            appendLine("MSI • تقرير فحص رابط")
+            appendLine("النطاق: ${report.host ?: "غير متاح"}")
+            appendLine("النتيجة: $label")
+            appendLine("الدرجة الإرشادية: $score/100")
+            report.findings.forEach { appendLine("• $it") }
+            pageFindings.forEach { appendLine("• $it") }
+            appendLine("النتيجة لا تضمن سلامة الموقع؛ اكتشاف التهديد المعروف منفصل عن المؤشرات الشكلية.")
+        }
+        runCatching {
+            context.startActivity(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, shareText)
+                    },
+                    "مشاركة تقرير MSI"
+                )
+            )
+        }.onFailure {
+            pageStatus = "تعذرت مشاركة التقرير."
+        }
+    }
+
     fun closeBrowser() {
         webView?.let { view ->
             runCatching {
@@ -188,7 +240,8 @@ fun WebProtectionScreen(
     val invalidLink = currentAnalysis != null && currentAnalysis.normalizedUrl == null
     val verdictText = when {
         invalidLink -> "رابط غير صالح"
-        pageThreat || combinedScore >= 65 -> "خطر مرتفع"
+        pageThreat -> "تهديد معروف"
+        combinedScore >= 65 -> "مؤشرات مرتفعة"
         combinedScore >= 12 -> "يحتاج مراجعة"
         else -> "مؤشرات منخفضة"
     }
@@ -227,7 +280,7 @@ fun WebProtectionScreen(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { analysis = WebLinkAnalyzer.analyze(address) },
+                        onClick = ::analyzeAddress,
                         modifier = Modifier.weight(1f),
                         enabled = address.isNotBlank()
                     ) {
@@ -287,6 +340,31 @@ fun WebProtectionScreen(
                     report.findings.take(5).forEach { finding ->
                         Text(finding, style = MaterialTheme.typography.bodySmall)
                     }
+                    if (report.normalizedUrl != null && !report.host.isNullOrBlank()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse("https://www.virustotal.com/gui/domain/${Uri.encode(report.host)}")
+                                            )
+                                        )
+                                    }.onFailure { pageStatus = "تعذر فتح بحث السمعة الخارجي." }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("بحث سمعة النطاق")
+                            }
+                            OutlinedButton(
+                                onClick = { shareLinkReport(report, combinedScore, verdictText) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("مشاركة التقرير")
+                            }
+                        }
+                    }
                 }
                 if (!safeBrowsingSupported) {
                     Text(
@@ -296,6 +374,35 @@ fun WebProtectionScreen(
                     )
                 } else if (!safeBrowsingReady) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+            if (!browserVisible && recentHistory.isNotEmpty()) {
+                MsiCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("آخر الروابط المفحوصة", style = MaterialTheme.typography.titleMedium)
+                        OutlinedButton(onClick = {
+                            historyStore.clear(SecurityInspectionHistoryStore.TYPE_WEB)
+                            recentHistory = emptyList()
+                        }) {
+                            Text("مسح")
+                        }
+                    }
+                    recentHistory.take(5).forEach { entry ->
+                        Text(entry.target, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            buildString {
+                                append(entry.verdict)
+                                entry.score?.let { append(" • $it/100") }
+                                append(" • ")
+                                append(SimpleDateFormat("dd/MM HH:mm", Locale.ROOT).format(Date(entry.scannedAt)))
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             }
             if (browserVisible) {
