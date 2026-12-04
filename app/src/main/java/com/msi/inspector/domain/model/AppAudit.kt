@@ -35,7 +35,7 @@ data class AppAudit(
     val permissionsWithUnknownGrantState: List<String> = emptyList()
 ) {
     val needsReview: Boolean
-        get() = specialAccessReasons.isNotEmpty()
+        get() = !isSystem && specialAccessReasons.isNotEmpty()
 
     val hasIncompleteEvidence: Boolean
         get() = !packageMetadataAvailable ||
@@ -46,6 +46,7 @@ data class AppAudit(
 
     val status: AuditStatus
         get() = when {
+            isSystem -> AuditStatus.INFORMATIONAL
             specialAccessReasons.isNotEmpty() -> AuditStatus.REVIEW
             hasIncompleteEvidence -> AuditStatus.INCOMPLETE
             requestedSpecialAccess.isNotEmpty() -> AuditStatus.REQUESTED
